@@ -1,0 +1,6 @@
+{
+  "name": "工计通",
+  "description": "个人计件记工时助手，专为一线员工打造，支持每日产量与工时自动核算、扣罚与补贴记录、个人月度工资条统计及Excel账单导出，纯本地离线使用。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

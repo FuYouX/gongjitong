@@ -1,0 +1,328 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(m) {
+      return m is string && m.size() == 7 && m.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidRole(r) {
+      return r is string && r.size() >= 4 && r.size() <= 20 && r in ['ADMIN', 'SUPERVISOR', 'CLERK', 'WORKER'];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidWorkspaceProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.factoryName is string && data.factoryName.size() >= 1 && data.factoryName.size() <= 80 &&
+             data.seeded is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEmployee(data) {
+      return data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 32 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.workshop is string && data.workshop.size() >= 1 && data.workshop.size() <= 50 &&
+             data.position is string && data.position.size() >= 1 && data.position.size() <= 50 &&
+             data.baseSalary is number && data.baseSalary >= 0 && data.baseSalary <= 1000000 &&
+             data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 10000 &&
+             data.overtimeMultiplier is number && data.overtimeMultiplier >= 1.0 && data.overtimeMultiplier <= 5.0 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProcessItem(data) {
+      return data.processCode is string && data.processCode.size() >= 1 && data.processCode.size() <= 32 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000 &&
+             data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 20 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkLog(data) {
+      return isValidDateString(data.workDate) &&
+             isValidMonthKey(data.monthKey) &&
+             data.workDate.matches('^' + data.monthKey + '-[0-9]{2}$') &&
+             isValidId(data.employeeId) &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 50 &&
+             data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 32 &&
+             data.workshop is string && data.workshop.size() >= 1 && data.workshop.size() <= 50 &&
+             data.workMode is string && data.workMode.size() >= 5 && data.workMode.size() <= 10 && data.workMode in ['PIECE', 'HOURLY', 'HYBRID'] &&
+             data.processId is string && data.processId.size() <= 128 &&
+             data.processName is string && data.processName.size() <= 80 &&
+             data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000 &&
+             data.defectQuantity is int && data.defectQuantity >= 0 && data.defectQuantity <= data.quantity &&
+             data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000 &&
+             data.regularHours is number && data.regularHours >= 0 && data.regularHours <= 24 &&
+             data.overtimeHours is number && data.overtimeHours >= 0 && data.overtimeHours <= 24 &&
+             data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 10000 &&
+             data.overtimeMultiplier is number && data.overtimeMultiplier >= 1.0 && data.overtimeMultiplier <= 5.0 &&
+             data.pieceEarnings is number && data.pieceEarnings >= 0 && data.pieceEarnings <= 10000000 &&
+             data.hourlyEarnings is number && data.hourlyEarnings >= 0 && data.hourlyEarnings <= 10000000 &&
+             data.totalEarnings is number && data.totalEarnings >= 0 && data.totalEarnings <= 20000000 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 60 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdjustment(data) {
+      return isValidDateString(data.recordDate) &&
+             isValidMonthKey(data.monthKey) &&
+             data.recordDate.matches('^' + data.monthKey + '-[0-9]{2}$') &&
+             isValidId(data.employeeId) &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 50 &&
+             data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 32 &&
+             data.type is string && data.type.size() >= 7 && data.type.size() <= 10 && data.type in ['SUBSIDY', 'DEDUCTION'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300 &&
+             data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 60 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOperatorAccount(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             isValidRole(data.role) &&
+             data.pinCode is string && data.pinCode.size() >= 4 && data.pinCode.size() <= 8 && data.pinCode.matches('^[0-9]{4,8}$') &&
+             data.boundEmployeeId is string && data.boundEmployeeId.size() <= 128 &&
+             data.canRecordWork is bool &&
+             data.canEditDeleteWork is bool &&
+             data.canManageAdjustments is bool &&
+             data.canViewReports is bool &&
+             data.canExportExcel is bool &&
+             data.canManageSystem is bool &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+             data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 300 &&
+             data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 60 &&
+             isValidRole(data.operatorRole) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'factoryName', 'seeded', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'factoryName', 'seeded', 'createdAt', 'updatedAt']) &&
+                       isValidWorkspaceProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidWorkspaceProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'factoryName', 'seeded', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 1. Factory Employees
+      match /employees/{employeeId} {
+        allow get: if isOwner(userId) && isValidId(employeeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(employeeId) &&
+                         incoming().keys().hasAll(['employeeCode', 'name', 'workshop', 'position', 'baseSalary', 'hourlyRate', 'overtimeMultiplier', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['employeeCode', 'name', 'workshop', 'position', 'baseSalary', 'hourlyRate', 'overtimeMultiplier', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidEmployee(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(employeeId) &&
+                         isValidEmployee(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['employeeCode', 'name', 'workshop', 'position', 'baseSalary', 'hourlyRate', 'overtimeMultiplier', 'active', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(employeeId);
+      }
+
+      // 2. Manufacturing Processes & Piece Rates
+      match /processes/{processId} {
+        allow get: if isOwner(userId) && isValidId(processId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(processId) &&
+                         incoming().keys().hasAll(['processCode', 'name', 'category', 'unitPrice', 'unitLabel', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['processCode', 'name', 'category', 'unitPrice', 'unitLabel', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidProcessItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(processId) &&
+                         isValidProcessItem(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['processCode', 'name', 'category', 'unitPrice', 'unitLabel', 'active', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(processId);
+      }
+
+      // 3. Daily Piece-Rate & Time-Tracking Work Logs
+      match /work_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'workDate', 'monthKey', 'employeeId', 'employeeName', 'employeeCode', 'workshop',
+                           'workMode', 'processId', 'processName', 'quantity', 'defectQuantity', 'unitPrice',
+                           'regularHours', 'overtimeHours', 'hourlyRate', 'overtimeMultiplier',
+                           'pieceEarnings', 'hourlyEarnings', 'totalEarnings', 'notes', 'recordedBy',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'workDate', 'monthKey', 'employeeId', 'employeeName', 'employeeCode', 'workshop',
+                           'workMode', 'processId', 'processName', 'quantity', 'defectQuantity', 'unitPrice',
+                           'regularHours', 'overtimeHours', 'hourlyRate', 'overtimeMultiplier',
+                           'pieceEarnings', 'hourlyEarnings', 'totalEarnings', 'notes', 'recordedBy',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWorkLog(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         isValidWorkLog(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'workDate', 'monthKey', 'employeeId', 'employeeName', 'employeeCode', 'workshop',
+                           'workMode', 'processId', 'processName', 'quantity', 'defectQuantity', 'unitPrice',
+                           'regularHours', 'overtimeHours', 'hourlyRate', 'overtimeMultiplier',
+                           'pieceEarnings', 'hourlyEarnings', 'totalEarnings', 'notes', 'recordedBy',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // 4. Subsidies & Deductions
+      match /adjustments/{adjustmentId} {
+        allow get: if isOwner(userId) && isValidId(adjustmentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(adjustmentId) &&
+                         incoming().keys().hasAll([
+                           'recordDate', 'monthKey', 'employeeId', 'employeeName', 'employeeCode',
+                           'type', 'category', 'amount', 'reason', 'operatorName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'recordDate', 'monthKey', 'employeeId', 'employeeName', 'employeeCode',
+                           'type', 'category', 'amount', 'reason', 'operatorName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAdjustment(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(adjustmentId) &&
+                         isValidAdjustment(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'recordDate', 'monthKey', 'employeeId', 'employeeName', 'employeeCode',
+                           'type', 'category', 'amount', 'reason', 'operatorName', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(adjustmentId);
+      }
+
+      // 5. Role-Based Permission Operator Accounts
+      match /operators/{operatorId} {
+        allow get: if isOwner(userId) && isValidId(operatorId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(operatorId) &&
+                         incoming().keys().hasAll([
+                           'name', 'role', 'pinCode', 'boundEmployeeId',
+                           'canRecordWork', 'canEditDeleteWork', 'canManageAdjustments',
+                           'canViewReports', 'canExportExcel', 'canManageSystem', 'active',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'name', 'role', 'pinCode', 'boundEmployeeId',
+                           'canRecordWork', 'canEditDeleteWork', 'canManageAdjustments',
+                           'canViewReports', 'canExportExcel', 'canManageSystem', 'active',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOperatorAccount(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(operatorId) &&
+                         isValidOperatorAccount(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'role', 'pinCode', 'boundEmployeeId',
+                           'canRecordWork', 'canEditDeleteWork', 'canManageAdjustments',
+                           'canViewReports', 'canExportExcel', 'canManageSystem', 'active',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(operatorId);
+      }
+
+      // 6. Immutable Security Audit Logs
+      match /audit_logs/{auditId} {
+        allow get: if isOwner(userId) && isValidId(auditId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(auditId) &&
+                         incoming().keys().hasAll(['action', 'detail', 'operatorName', 'operatorRole', 'createdAt']) &&
+                         incoming().keys().hasOnly(['action', 'detail', 'operatorName', 'operatorRole', 'createdAt']) &&
+                         isValidAuditLog(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(auditId);
+      }
+    }
+  }
+}

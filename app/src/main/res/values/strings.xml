@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">工计通</string>
+    <string name="app_tagline">个人计件记工时 · 补贴扣罚明细 · 月度工资条核算</string>
+    <string name="tab_worklog">记工</string>
+    <string name="tab_adjustments">奖惩</string>
+    <string name="tab_reports">账单</string>
+    <string name="tab_profile">我的</string>
+    <string name="export_excel_save">保存工资表 (.xlsx)</string>
+    <string name="export_excel_share">分享 Excel 账单</string>
+</resources>

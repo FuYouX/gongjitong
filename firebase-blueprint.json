@@ -1,0 +1,429 @@
+{
+  "entities": {
+    "WorkspaceProfile": {
+      "title": "WorkspaceProfile",
+      "description": "Authenticated factory workspace profile belonging to a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the workspace owner."
+        },
+        "factoryName": {
+          "type": "string",
+          "description": "Name of the factory or workshop organization."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Indicates whether initial starter factory records have been created."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "factoryName", "seeded", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Factory worker profile with workshop, base salary, and hourly rate.",
+      "type": "object",
+      "properties": {
+        "employeeCode": {
+          "type": "string",
+          "description": "Unique employee badge code."
+        },
+        "name": {
+          "type": "string",
+          "description": "Employee full name."
+        },
+        "workshop": {
+          "type": "string",
+          "description": "Workshop or production line name."
+        },
+        "position": {
+          "type": "string",
+          "description": "Job title or station role."
+        },
+        "baseSalary": {
+          "type": "number",
+          "description": "Monthly base salary in CNY."
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Standard hourly wage rate in CNY."
+        },
+        "overtimeMultiplier": {
+          "type": "number",
+          "description": "Overtime hourly multiplier (e.g., 1.5)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the employee is currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["employeeCode", "name", "workshop", "position", "baseSalary", "hourlyRate", "overtimeMultiplier", "active", "createdAt", "updatedAt"]
+    },
+    "ProcessItem": {
+      "title": "ProcessItem",
+      "description": "Manufacturing process or product item with piece-rate unit pricing.",
+      "type": "object",
+      "properties": {
+        "processCode": {
+          "type": "string",
+          "description": "Process or SKU code."
+        },
+        "name": {
+          "type": "string",
+          "description": "Process or product display name."
+        },
+        "category": {
+          "type": "string",
+          "description": "Workshop category or process group."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Piece-rate unit price in CNY."
+        },
+        "unitLabel": {
+          "type": "string",
+          "description": "Measurement unit label (e.g., 件, 套, 个)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this process is available for logging."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["processCode", "name", "category", "unitPrice", "unitLabel", "active", "createdAt", "updatedAt"]
+    },
+    "WorkLog": {
+      "title": "WorkLog",
+      "description": "Daily employee piece-rate and/or time-tracking production log entry.",
+      "type": "object",
+      "properties": {
+        "workDate": {
+          "type": "string",
+          "description": "Work date formatted as YYYY-MM-DD."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Month grouping key formatted as YYYY-MM."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Document ID of the employee."
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Denormalized employee name."
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Denormalized employee code."
+        },
+        "workshop": {
+          "type": "string",
+          "description": "Denormalized workshop name."
+        },
+        "workMode": {
+          "type": "string",
+          "enum": ["PIECE", "HOURLY", "HYBRID"],
+          "description": "Compensation mode: PIECE, HOURLY, or HYBRID."
+        },
+        "processId": {
+          "type": "string",
+          "description": "Document ID of the process item (empty for pure hourly logs)."
+        },
+        "processName": {
+          "type": "string",
+          "description": "Denormalized process name."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Total pieces produced."
+        },
+        "defectQuantity": {
+          "type": "integer",
+          "description": "Defective pieces count."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Applied piece unit price in CNY."
+        },
+        "regularHours": {
+          "type": "number",
+          "description": "Regular working hours logged."
+        },
+        "overtimeHours": {
+          "type": "number",
+          "description": "Overtime working hours logged."
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Applied hourly wage rate in CNY."
+        },
+        "overtimeMultiplier": {
+          "type": "number",
+          "description": "Applied overtime multiplier."
+        },
+        "pieceEarnings": {
+          "type": "number",
+          "description": "Calculated piece-rate pay in CNY."
+        },
+        "hourlyEarnings": {
+          "type": "number",
+          "description": "Calculated hourly and overtime pay in CNY."
+        },
+        "totalEarnings": {
+          "type": "number",
+          "description": "Total calculated pay for this log entry in CNY."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional remarks or batch notes."
+        },
+        "recordedBy": {
+          "type": "string",
+          "description": "Operator name who entered the record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "workDate", "monthKey", "employeeId", "employeeName", "employeeCode", "workshop",
+        "workMode", "processId", "processName", "quantity", "defectQuantity", "unitPrice",
+        "regularHours", "overtimeHours", "hourlyRate", "overtimeMultiplier",
+        "pieceEarnings", "hourlyEarnings", "totalEarnings", "notes", "recordedBy",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AdjustmentRecord": {
+      "title": "AdjustmentRecord",
+      "description": "Employee subsidy/bonus or penalty/deduction financial adjustment record.",
+      "type": "object",
+      "properties": {
+        "recordDate": {
+          "type": "string",
+          "description": "Effective date formatted as YYYY-MM-DD."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Month grouping key formatted as YYYY-MM."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Document ID of the employee."
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Denormalized employee name."
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Denormalized employee code."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["SUBSIDY", "DEDUCTION"],
+          "description": "SUBSIDY for bonuses/allowances or DEDUCTION for penalties."
+        },
+        "category": {
+          "type": "string",
+          "description": "Adjustment category label."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount in CNY."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Reason or justification details."
+        },
+        "operatorName": {
+          "type": "string",
+          "description": "Name of operator who issued this adjustment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "recordDate", "monthKey", "employeeId", "employeeName", "employeeCode",
+        "type", "category", "amount", "reason", "operatorName", "createdAt", "updatedAt"
+      ]
+    },
+    "OperatorAccount": {
+      "title": "OperatorAccount",
+      "description": "Role-based operator account with fine-grained factory module permissions.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Operator display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "SUPERVISOR", "CLERK", "WORKER"],
+          "description": "Assigned factory role."
+        },
+        "pinCode": {
+          "type": "string",
+          "description": "4-to-8 digit numeric PIN for operator switching."
+        },
+        "boundEmployeeId": {
+          "type": "string",
+          "description": "Optional bound employee document ID for WORKER role."
+        },
+        "canRecordWork": {
+          "type": "boolean",
+          "description": "Permission to add daily piece/time logs."
+        },
+        "canEditDeleteWork": {
+          "type": "boolean",
+          "description": "Permission to edit or delete existing work logs."
+        },
+        "canManageAdjustments": {
+          "type": "boolean",
+          "description": "Permission to create or delete deductions and subsidies."
+        },
+        "canViewReports": {
+          "type": "boolean",
+          "description": "Permission to view factory-wide monthly performance reports."
+        },
+        "canExportExcel": {
+          "type": "boolean",
+          "description": "Permission to export Excel (.xlsx) reports."
+        },
+        "canManageSystem": {
+          "type": "boolean",
+          "description": "Permission to manage operator roles, permissions, employees, and process pricing."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this operator account is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "name", "role", "pinCode", "boundEmployeeId",
+        "canRecordWork", "canEditDeleteWork", "canManageAdjustments",
+        "canViewReports", "canExportExcel", "canManageSystem", "active",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and operation audit record.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "Short action name."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Detailed description of the audited operation."
+        },
+        "operatorName": {
+          "type": "string",
+          "description": "Operator name who performed the action."
+        },
+        "operatorRole": {
+          "type": "string",
+          "enum": ["ADMIN", "SUPERVISOR", "CLERK", "WORKER"],
+          "description": "Role of the operator at the time of action."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["action", "detail", "operatorName", "operatorRole", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/WorkspaceProfile" },
+      "description": "Factory workspace root document owned by the signed-in Google user."
+    },
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Factory employees belonging to the user's workspace."
+    },
+    "/users/{userId}/processes/{processId}": {
+      "schema": { "$ref": "#/entities/ProcessItem" },
+      "description": "Piece-rate manufacturing processes and pricing items."
+    },
+    "/users/{userId}/work_logs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkLog" },
+      "description": "Daily piece-rate and hourly work logs."
+    },
+    "/users/{userId}/adjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/AdjustmentRecord" },
+      "description": "Employee subsidies, bonuses, and penalty deductions."
+    },
+    "/users/{userId}/operators/{operatorId}": {
+      "schema": { "$ref": "#/entities/OperatorAccount" },
+      "description": "Role-based operator accounts and permission matrices."
+    },
+    "/users/{userId}/audit_logs/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail for permission and payroll operations."
+    }
+  }
+}
