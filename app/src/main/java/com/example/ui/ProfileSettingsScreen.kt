@@ -21,14 +21,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,9 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,15 +53,12 @@ import com.example.data.PersonalProfile
 import com.example.data.PieceItem
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.ThemeMode
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
 
 @Composable
 fun ProfileSettingsScreen(
     data: PersonalDashboardData,
-    themeMode: ThemeMode,
-    onSelectThemeMode: (ThemeMode) -> Unit,
     onSaveProfile: (PersonalProfile) -> Unit,
     onSavePieceItem: (PieceItem) -> Unit,
     onDeletePieceItem: (PieceItem) -> Unit
@@ -190,71 +180,13 @@ fun ProfileSettingsScreen(
             }
         }
 
-        item(key = "appearance_card") {
-            LiquidGlassCard(
-                cornerRadius = 20.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Palette,
-                            contentDescription = "外观主题",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = "液态玻璃 · 外观模式",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "自由切换通透白天模式、深邃黑夜模式或跟随系统",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        ThemeMode.entries.forEachIndexed { idx, mode ->
-                            val icon = when (mode) {
-                                ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
-                                ThemeMode.LIGHT -> Icons.Filled.LightMode
-                                ThemeMode.DARK -> Icons.Filled.DarkMode
-                            }
-                            SegmentedButton(
-                                selected = themeMode == mode,
-                                onClick = { onSelectThemeMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, ThemeMode.entries.size),
-                                icon = {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                modifier = Modifier.testTag("theme_mode_${mode.name.lowercase(Locale.US)}")
-                            ) {
-                                Text(mode.label, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         item(key = "catalog_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "我的常用计件单价库",
                         style = MaterialTheme.typography.titleMedium,
@@ -266,6 +198,7 @@ fun ProfileSettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.width(12.dp))
                 OutlinedButton(
                     onClick = {
                         editingPieceItem = null
@@ -279,7 +212,7 @@ fun ProfileSettingsScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("新增单价")
+                    Text("新增单价", maxLines = 1)
                 }
             }
         }

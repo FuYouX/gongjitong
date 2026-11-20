@@ -36,12 +36,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -206,37 +208,39 @@ fun LiquidGlassCard(
 
     val sheenColor = glass.topSheen
 
-    Column(
-        modifier = modifier
-            .shadow(
-                elevation = if (glass.isDark) 10.dp else 8.dp,
-                shape = shape,
-                ambientColor = if (glass.isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF155EEF).copy(alpha = 0.12f),
-                spotColor = if (glass.isDark) Color.Black.copy(alpha = 0.5f) else Color(0xFF155EEF).copy(alpha = 0.14f)
-            )
-            .clip(shape)
-            .background(fillBrush)
-            .drawWithContent {
-                drawContent()
-                // Subtle top specular highlight curving across upper edge
-                val sheenHeight = 2.dp.toPx()
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            sheenColor,
-                            Color.Transparent
-                        )
-                    ),
-                    topLeft = Offset(size.width * 0.08f, 0.5.dp.toPx()),
-                    size = Size(size.width * 0.84f, sheenHeight),
-                    cornerRadius = CornerRadius(sheenHeight, sheenHeight)
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Column(
+            modifier = modifier
+                .shadow(
+                    elevation = if (glass.isDark) 10.dp else 8.dp,
+                    shape = shape,
+                    ambientColor = if (glass.isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF155EEF).copy(alpha = 0.12f),
+                    spotColor = if (glass.isDark) Color.Black.copy(alpha = 0.5f) else Color(0xFF155EEF).copy(alpha = 0.14f)
                 )
-            }
-            .border(width = 1.dp, brush = rimBrush, shape = shape)
-            .padding(contentPadding),
-        content = content
-    )
+                .clip(shape)
+                .background(fillBrush)
+                .drawWithContent {
+                    drawContent()
+                    // Subtle top specular highlight curving across upper edge
+                    val sheenHeight = 2.dp.toPx()
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                sheenColor,
+                                Color.Transparent
+                            )
+                        ),
+                        topLeft = Offset(size.width * 0.08f, 0.5.dp.toPx()),
+                        size = Size(size.width * 0.84f, sheenHeight),
+                        cornerRadius = CornerRadius(sheenHeight, sheenHeight)
+                    )
+                }
+                .border(width = 1.dp, brush = rimBrush, shape = shape)
+                .padding(contentPadding),
+            content = content
+        )
+    }
 }
 
 /**
@@ -260,21 +264,23 @@ fun LiquidGlassPill(
         colors = listOf(glass.borderHighlight, glass.borderMid, glass.borderShadow)
     )
 
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderBrush, shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .minimumInteractiveComponentSize(),
-        contentAlignment = Alignment.Center,
-        content = content
-    )
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(bgColor)
+                .border(1.dp, borderBrush, shape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = true),
+                    role = Role.Button,
+                    onClick = onClick
+                )
+                .minimumInteractiveComponentSize(),
+            contentAlignment = Alignment.Center,
+            content = content
+        )
+    }
 }
 
 data class GlassNavItem(

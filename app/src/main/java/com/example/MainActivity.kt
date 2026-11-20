@@ -7,6 +7,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +41,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -46,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +81,7 @@ import com.example.ui.LiquidGlassBackdrop
 import com.example.ui.LiquidGlassBottomDock
 import com.example.ui.LiquidGlassNavRail
 import com.example.ui.LiquidGlassPill
+import com.example.ui.LiquidGlassSplashOverlay
 import com.example.ui.ProfileSettingsScreen
 import com.example.ui.ReportsScreen
 import com.example.ui.WorkLogScreen
@@ -113,15 +119,29 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
+            var showSplash by remember { mutableStateOf(true) }
+
             GongJiTongTheme(darkTheme = isDark) {
-                PersonalWorkLogShell(
-                    themeMode = themeMode,
-                    isDark = isDark,
-                    onSelectThemeMode = { next ->
-                        themeMode = next
-                        ThemeMode.save(context, next)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PersonalWorkLogShell(
+                        isDark = isDark,
+                        onToggleDarkMode = {
+                            val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                            themeMode = next
+                            ThemeMode.save(context, next)
+                        }
+                    )
+
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        exit = fadeOut(animationSpec = tween(durationMillis = 360))
+                    ) {
+                        LiquidGlassSplashOverlay(
+                            isDark = isDark,
+                            onFinished = { showSplash = false }
+                        )
                     }
-                )
+                }
             }
         }
     }
@@ -144,9 +164,8 @@ private val DESTINATIONS = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PersonalWorkLogShell(
-    themeMode: ThemeMode,
     isDark: Boolean,
-    onSelectThemeMode: (ThemeMode) -> Unit
+    onToggleDarkMode: () -> Unit
 ) {
     val viewModel: FactoryViewModel = viewModel(
         factory = viewModelFactory {
@@ -185,98 +204,101 @@ private fun PersonalWorkLogShell(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Living optical mesh behind all frosted Liquid Glass cards
-        LiquidGlassBackdrop()
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Living optical mesh behind all frosted Liquid Glass cards
+            LiquidGlassBackdrop()
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useNavRail = maxWidth >= 700.dp
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val useNavRail = maxWidth >= 700.dp
 
-            Scaffold(
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets.safeDrawing,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = when (selectedTab) {
-                                        0 -> "个人记工"
-                                        1 -> "补贴与扣罚"
-                                        2 -> "月度工资条"
-                                        else -> "工价与设置"
-                                    },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        actions = {
-                            // One-tap Liquid Glass Day / Night switcher
-                            LiquidGlassPill(
-                                onClick = {
-                                    val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
-                                    onSelectThemeMode(next)
-                                },
-                                shape = CircleShape,
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .testTag("theme_mode_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                                    contentDescription = if (isDark) "切换到白天模式" else "切换到黑夜模式",
-                                    tint = if (isDark) glass.amberFg else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .padding(10.dp)
-                                        .size(20.dp)
-                                )
-                            }
-
-                            activeData?.let { data ->
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
+                        TopAppBar(
+                            title = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.app_name),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = when (selectedTab) {
+                                            0 -> "个人记工"
+                                            1 -> "补贴与扣罚"
+                                            2 -> "月度工资条"
+                                            else -> "工价与设置"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            actions = {
+                                // One-tap Liquid Glass Day / Night switcher
                                 LiquidGlassPill(
-                                    onClick = { selectedTab = 3 },
-                                    shape = RoundedCornerShape(20.dp),
-                                    selected = selectedTab == 3,
+                                    onClick = onToggleDarkMode,
+                                    shape = CircleShape,
                                     modifier = Modifier
-                                        .padding(end = 12.dp)
-                                        .testTag("profile_quick_chip")
+                                        .padding(end = 8.dp)
+                                        .testTag("theme_mode_toggle_button")
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Icon(
+                                        imageVector = if (isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                                        contentDescription = if (isDark) "切换到白天模式" else "切换到黑夜模式",
+                                        tint = if (isDark) glass.amberFg else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .padding(10.dp)
+                                            .size(20.dp)
+                                    )
+                                }
+
+                                activeData?.let { data ->
+                                    LiquidGlassPill(
+                                        onClick = { selectedTab = 3 },
+                                        shape = RoundedCornerShape(20.dp),
+                                        selected = selectedTab == 3,
+                                        modifier = Modifier
+                                            .padding(end = 12.dp)
+                                            .testTag("profile_quick_chip")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Person,
-                                            contentDescription = "进入我的设置",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = data.profile.workerName,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Person,
+                                                contentDescription = "进入我的设置",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = data.profile.workerName,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = Color.Transparent,
+                                titleContentColor = MaterialTheme.colorScheme.onBackground,
+                                actionIconContentColor = MaterialTheme.colorScheme.onBackground
+                            )
                         )
-                    )
-                },
+                    },
                 bottomBar = {
                     if (!useNavRail) {
                         LiquidGlassBottomDock(
@@ -377,8 +399,6 @@ private fun PersonalWorkLogShell(
 
                                         3 -> ProfileSettingsScreen(
                                             data = data,
-                                            themeMode = themeMode,
-                                            onSelectThemeMode = onSelectThemeMode,
                                             onSaveProfile = viewModel::saveProfile,
                                             onSavePieceItem = viewModel::savePieceItem,
                                             onDeletePieceItem = viewModel::deletePieceItem
@@ -390,6 +410,7 @@ private fun PersonalWorkLogShell(
                     }
                 }
             }
+        }
         }
     }
 }
