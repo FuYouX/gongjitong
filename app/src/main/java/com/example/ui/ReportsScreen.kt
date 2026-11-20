@@ -3,8 +3,8 @@ package com.example.ui
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +25,8 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -57,13 +57,9 @@ import com.example.R
 import com.example.data.ExcelExporter
 import com.example.data.PersonalMonthlyReport
 import com.example.data.PieceCategorySummary
-import com.example.ui.theme.CobaltDark
-import com.example.ui.theme.CobaltPrimary
-import com.example.ui.theme.DeductionRed
+import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SafetyAmber
 import com.example.ui.theme.SafetyAmberBright
-import com.example.ui.theme.SubsidyGreen
 import com.example.viewmodel.PersonalDashboardData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,6 +73,7 @@ fun ReportsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val glass = LocalGlassPalette.current
     val report = data.monthlyReport
 
     var chartMode by remember { mutableIntStateOf(0) } // 0 = earnings, 1 = pieces, 2 = hours
@@ -111,7 +108,7 @@ fun ReportsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "month_stepper") {
@@ -133,11 +130,13 @@ fun ReportsScreen(
         }
 
         item(key = "trend_chart") {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = glass.chipFill,
+                selectedContainerColor = glass.chipSelectedFill
+            )
+            LiquidGlassCard(
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -171,18 +170,21 @@ fun ReportsScreen(
                             selected = chartMode == 0,
                             onClick = { chartMode = 0 },
                             label = { Text("日收入") },
+                            colors = chipColors,
                             modifier = Modifier.testTag("chart_mode_earnings")
                         )
                         FilterChip(
                             selected = chartMode == 1,
                             onClick = { chartMode = 1 },
                             label = { Text("日产量") },
+                            colors = chipColors,
                             modifier = Modifier.testTag("chart_mode_pieces")
                         )
                         FilterChip(
                             selected = chartMode == 2,
                             onClick = { chartMode = 2 },
                             label = { Text("日工时") },
+                            colors = chipColors,
                             modifier = Modifier.testTag("chart_mode_hours")
                         )
                     }
@@ -237,11 +239,9 @@ fun ReportsScreen(
         }
 
         item(key = "excel_export") {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            LiquidGlassCard(
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -356,19 +356,46 @@ private fun PaycheckHeroCard(
     report: PersonalMonthlyReport,
     workerName: String
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val glass = LocalGlassPalette.current
+    val shape = RoundedCornerShape(24.dp)
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.65f),
+            Color.White.copy(alpha = 0.22f),
+            Color.White.copy(alpha = 0.08f)
+        )
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 14.dp,
+                shape = shape,
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+            )
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
+                )
+            )
+            .border(1.2.dp, rimBrush, shape)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent)
+                    )
+                )
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(CobaltDark, CobaltPrimary)
-                    )
-                )
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -381,7 +408,7 @@ private fun PaycheckHeroCard(
                     Text(
                         text = "$workerName · ${report.monthKey} 预计实发",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.82f)
+                        color = Color.White.copy(alpha = 0.85f)
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -392,8 +419,13 @@ private fun PaycheckHeroCard(
                     )
                 }
                 Surface(
-                    color = Color.White.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(8.dp)
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.border(
+                        width = 0.8.dp,
+                        color = Color.White.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(10.dp)
+                    )
                 ) {
                     Text(
                         text = "良品率 ${formatPercent(report.yieldRatePercent)}",
@@ -414,7 +446,7 @@ private fun PaycheckHeroCard(
                         Text(
                             text = "月薪目标 ${formatMoney(report.monthlyGoal)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = Color.White.copy(alpha = 0.88f)
                         )
                         Text(
                             text = "${(report.goalProgress * 100f).toInt()}%",
@@ -429,7 +461,7 @@ private fun PaycheckHeroCard(
                             .height(6.dp)
                             .clip(RoundedCornerShape(4.dp)),
                         color = SafetyAmberBright,
-                        trackColor = Color.White.copy(alpha = 0.2f)
+                        trackColor = Color.White.copy(alpha = 0.22f)
                     )
                 }
             }
@@ -452,7 +484,7 @@ private fun HeroStatItem(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.72f)
+            color = Color.White.copy(alpha = 0.76f)
         )
         Text(
             text = value,
@@ -465,11 +497,10 @@ private fun HeroStatItem(label: String, value: String) {
 
 @Composable
 private fun PaycheckBreakdownCard(report: PersonalMonthlyReport) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val glass = LocalGlassPalette.current
+    LiquidGlassCard(
+        cornerRadius = 20.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -492,10 +523,10 @@ private fun PaycheckBreakdownCard(report: PersonalMonthlyReport) {
                 formatMoney(report.hourlyPay),
                 MaterialTheme.colorScheme.onSurface
             )
-            PaycheckLineRow("补贴与奖金 (+)", "+${formatMoney(report.subsidyTotal)}", SubsidyGreen)
-            PaycheckLineRow("扣罚与扣款 (-)", "-${formatMoney(report.deductionTotal)}", DeductionRed)
+            PaycheckLineRow("补贴与奖金 (+)", "+${formatMoney(report.subsidyTotal)}", glass.subsidyFg)
+            PaycheckLineRow("扣罚与扣款 (-)", "-${formatMoney(report.deductionTotal)}", glass.deductionFg)
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -548,12 +579,11 @@ private fun PieceBreakdownCard(
     items: List<PieceCategorySummary>,
     totalPiecePay: Double
 ) {
+    val glass = LocalGlassPalette.current
     val safeTotal = totalPiecePay.coerceAtLeast(1.0)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    LiquidGlassCard(
+        cornerRadius = 20.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -593,8 +623,8 @@ private fun PieceBreakdownCard(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = SafetyAmber,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        color = glass.amberFg,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                     )
                 }
             }

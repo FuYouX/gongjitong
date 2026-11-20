@@ -1,6 +1,5 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +28,10 @@ import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,11 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AdjustmentRecord
 import com.example.data.AdjustmentType
-import com.example.ui.theme.DeductionRed
-import com.example.ui.theme.DeductionRedBg
+import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SubsidyGreen
-import com.example.ui.theme.SubsidyGreenBg
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
 
@@ -85,6 +80,7 @@ fun AdjustmentsScreen(
     onSaveAdjustment: (AdjustmentRecord) -> Unit,
     onDeleteAdjustment: (AdjustmentRecord) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     var typeFilter by remember { mutableStateOf<AdjustmentType?>(null) }
     var editingRecord by remember { mutableStateOf<AdjustmentRecord?>(null) }
     var showSheet by remember { mutableStateOf(false) }
@@ -102,7 +98,7 @@ fun AdjustmentsScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "month_stepper") {
@@ -120,61 +116,61 @@ fun AdjustmentsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = SubsidyGreenBg),
-                        border = BorderStroke(1.dp, SubsidyGreen.copy(alpha = 0.25f))
+                    LiquidGlassCard(
+                        cornerRadius = 18.dp,
+                        tintColor = glass.subsidyFg,
+                        borderTint = glass.subsidyFg,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Filled.TrendingUp,
                                     contentDescription = "补贴合计",
-                                    tint = SubsidyGreen
+                                    tint = glass.subsidyFg
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "本月补贴/奖金",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = SubsidyGreen
+                                    color = glass.subsidyFg
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = "+${formatMoney(subsidyTotal)}",
                                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
-                                color = SubsidyGreen,
+                                color = glass.subsidyFg,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = DeductionRedBg),
-                        border = BorderStroke(1.dp, DeductionRed.copy(alpha = 0.25f))
+                    LiquidGlassCard(
+                        cornerRadius = 18.dp,
+                        tintColor = glass.deductionFg,
+                        borderTint = glass.deductionFg,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Filled.TrendingDown,
                                     contentDescription = "扣罚合计",
-                                    tint = DeductionRed
+                                    tint = glass.deductionFg
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "本月扣罚/扣款",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = DeductionRed
+                                    color = glass.deductionFg
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = "-${formatMoney(deductionTotal)}",
                                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
-                                color = DeductionRed,
+                                color = glass.deductionFg,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -183,16 +179,14 @@ fun AdjustmentsScreen(
             }
 
             item(key = "net_bar") {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                LiquidGlassCard(
+                    cornerRadius = 16.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -205,7 +199,7 @@ fun AdjustmentsScreen(
                         Text(
                             text = "$sign${formatMoney(kotlin.math.abs(netDelta))}",
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                            color = if (netDelta >= 0) SubsidyGreen else DeductionRed,
+                            color = if (netDelta >= 0) glass.subsidyFg else glass.deductionFg,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -213,6 +207,10 @@ fun AdjustmentsScreen(
             }
 
             item(key = "filter_row") {
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    containerColor = glass.chipFill,
+                    selectedContainerColor = glass.chipSelectedFill
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -221,6 +219,7 @@ fun AdjustmentsScreen(
                         selected = typeFilter == null,
                         onClick = { typeFilter = null },
                         label = { Text("全部 (${data.monthAdjustments.size})") },
+                        colors = chipColors,
                         modifier = Modifier.testTag("filter_adj_all")
                     )
                     AdjustmentType.entries.forEach { t ->
@@ -229,6 +228,7 @@ fun AdjustmentsScreen(
                             selected = typeFilter == t,
                             onClick = { typeFilter = if (typeFilter == t) null else t },
                             label = { Text("${t.label} ($cnt)") },
+                            colors = chipColors,
                             modifier = Modifier.testTag("filter_adj_${t.name.lowercase(Locale.US)}")
                         )
                     }
@@ -264,11 +264,12 @@ fun AdjustmentsScreen(
             },
             icon = { Icon(Icons.Filled.Add, contentDescription = "新增补贴或扣罚") },
             text = { Text("记补贴/扣罚", fontWeight = FontWeight.SemiBold) },
+            shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp)
+                .padding(end = 16.dp, bottom = 14.dp)
                 .testTag("add_adjustment_fab")
         )
     }
@@ -305,7 +306,7 @@ fun AdjustmentsScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_adjustment")
                 ) {
-                    Text("确认删除", color = DeductionRed)
+                    Text("确认删除", color = glass.deductionFg)
                 }
             },
             dismissButton = {
@@ -323,18 +324,18 @@ private fun PersonalAdjustmentCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     val isSubsidy = record.typeEnum == AdjustmentType.SUBSIDY
-    val accentColor = if (isSubsidy) SubsidyGreen else DeductionRed
-    val badgeBg = if (isSubsidy) SubsidyGreenBg else DeductionRedBg
+    val accentColor = if (isSubsidy) glass.subsidyFg else glass.deductionFg
+    val badgeBg = if (isSubsidy) glass.subsidyBg else glass.deductionBg
     val signedAmount = (if (isSubsidy) "+" else "-") + formatMoney(record.amount)
 
-    Card(
+    LiquidGlassCard(
+        cornerRadius = 20.dp,
+        borderTint = accentColor,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("adjustment_card_${record.id}"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .testTag("adjustment_card_${record.id}")
     ) {
         Row(
             modifier = Modifier
@@ -354,7 +355,7 @@ private fun PersonalAdjustmentCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         color = badgeBg,
-                        shape = RoundedCornerShape(6.dp)
+                        shape = RoundedCornerShape(7.dp)
                     ) {
                         Text(
                             text = record.typeEnum.label,
@@ -408,7 +409,7 @@ private fun PersonalAdjustmentCard(
                         Icon(
                             imageVector = Icons.Filled.DeleteOutline,
                             contentDescription = "删除记录",
-                            tint = DeductionRed
+                            tint = glass.deductionFg
                         )
                     }
                 }
@@ -425,6 +426,7 @@ private fun PersonalAdjustmentSheet(
     onDismiss: () -> Unit,
     onSave: (AdjustmentRecord) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var type by remember { mutableStateOf(initialRecord?.typeEnum ?: AdjustmentType.SUBSIDY) }
     var recordDate by remember { mutableStateOf(initialRecord?.recordDate ?: defaultDate) }
@@ -441,7 +443,8 @@ private fun PersonalAdjustmentSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
     ) {
         Column(
             modifier = Modifier
@@ -558,7 +561,7 @@ private fun PersonalAdjustmentSheet(
             )
 
             errorMsg?.let {
-                Text(text = it, style = MaterialTheme.typography.bodySmall, color = DeductionRed)
+                Text(text = it, style = MaterialTheme.typography.bodySmall, color = glass.deductionFg)
             }
 
             Button(

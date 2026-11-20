@@ -1,6 +1,5 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +36,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.CobaltPrimary
-import com.example.ui.theme.HybridBlue
+import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SafetyAmber
 import java.util.Locale
 
 fun formatMoney(amount: Double): String = "¥${String.format(Locale.US, "%,.2f", amount)}"
@@ -58,10 +53,8 @@ fun PeriodStepperBar(
     onCenterClick: (() -> Unit)? = null,
     testTagPrefix: String
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    LiquidGlassCard(
+        cornerRadius = 18.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -85,7 +78,7 @@ fun PeriodStepperBar(
                 onClick = { onCenterClick?.invoke() },
                 enabled = onCenterClick != null,
                 color = Color.Transparent,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.testTag("${testTagPrefix}_label")
             ) {
                 Column(
@@ -126,10 +119,9 @@ fun MetricMiniTile(
     accent: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    LiquidGlassCard(
+        cornerRadius = 16.dp,
+        borderTint = accent,
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -169,11 +161,9 @@ fun EmptyStatePanel(
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    LiquidGlassCard(
+        cornerRadius = 20.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
@@ -183,7 +173,7 @@ fun EmptyStatePanel(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                 modifier = Modifier.size(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -224,23 +214,25 @@ fun IndustrialBarChart(
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) return
+    val glass = LocalGlassPalette.current
     val maxValue = (items.maxOfOrNull { it.value } ?: 1.0).coerceAtLeast(1.0)
     val primaryColor = MaterialTheme.colorScheme.primary
-    val accentColor = SafetyAmber
+    val accentColor = glass.amberFg
+    val secondaryBarColor = glass.hybridFg
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
     Column(modifier = modifier.fillMaxWidth()) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .height(142.dp)
         ) {
             val h = size.height
             val w = size.width
             for (step in 0..3) {
                 val y = h * (step / 3f)
                 drawLine(
-                    color = gridColor.copy(alpha = 0.6f),
+                    color = gridColor.copy(alpha = 0.55f),
                     start = Offset(0f, y),
                     end = Offset(w, y),
                     strokeWidth = 1.dp.toPx()
@@ -250,17 +242,17 @@ fun IndustrialBarChart(
             val count = items.size
             val slotWidth = w / count.coerceAtLeast(1)
             val barWidth = (slotWidth * 0.52f).coerceIn(14.dp.toPx(), 40.dp.toPx())
-            val cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+            val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
 
             items.forEachIndexed { idx, item ->
-                val ratio = (item.value / maxValue).toFloat().coerceIn(0.04f, 1f)
+                val ratio = (item.value / maxValue).toFloat().coerceIn(0.05f, 1f)
                 val barHeight = (h - 8.dp.toPx()) * ratio
                 val left = idx * slotWidth + (slotWidth - barWidth) / 2f
                 val top = h - barHeight
                 val brush = if (item.isAccent) {
-                    Brush.verticalGradient(listOf(accentColor, accentColor.copy(alpha = 0.72f)))
+                    Brush.verticalGradient(listOf(accentColor, accentColor.copy(alpha = 0.55f)))
                 } else {
-                    Brush.verticalGradient(listOf(primaryColor, HybridBlue))
+                    Brush.verticalGradient(listOf(primaryColor, secondaryBarColor.copy(alpha = 0.72f)))
                 }
                 drawRoundRect(
                     brush = brush,
@@ -283,7 +275,7 @@ fun IndustrialBarChart(
                     Text(
                         text = item.valueLabel,
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                        color = if (item.isAccent) SafetyAmber else CobaltPrimary,
+                        color = if (item.isAccent) accentColor else primaryColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

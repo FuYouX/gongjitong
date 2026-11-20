@@ -1,6 +1,5 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,21 +21,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,22 +58,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.PersonalProfile
 import com.example.data.PieceItem
-import com.example.ui.theme.CobaltPrimary
-import com.example.ui.theme.DeductionRed
-import com.example.ui.theme.HybridBlue
+import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SafetyAmber
-import com.example.ui.theme.SubsidyGreen
+import com.example.ui.theme.ThemeMode
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
 
 @Composable
 fun ProfileSettingsScreen(
     data: PersonalDashboardData,
+    themeMode: ThemeMode,
+    onSelectThemeMode: (ThemeMode) -> Unit,
     onSaveProfile: (PersonalProfile) -> Unit,
     onSavePieceItem: (PieceItem) -> Unit,
     onDeletePieceItem: (PieceItem) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     var showProfileDialog by remember { mutableStateOf(false) }
     var editingPieceItem by remember { mutableStateOf<PieceItem?>(null) }
     var showPieceDialog by remember { mutableStateOf(false) }
@@ -79,15 +83,13 @@ fun ProfileSettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "profile_card") {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            LiquidGlassCard(
+                cornerRadius = 22.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -104,7 +106,7 @@ fun ProfileSettingsScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -156,13 +158,13 @@ fun ProfileSettingsScreen(
                         MetricMiniTile(
                             label = "月度底薪",
                             value = formatMoney(profile.baseSalary),
-                            accent = CobaltPrimary,
+                            accent = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         MetricMiniTile(
                             label = "标准时薪",
                             value = "${formatMoney(profile.hourlyRate)}/h",
-                            accent = SubsidyGreen,
+                            accent = glass.subsidyFg,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -174,15 +176,73 @@ fun ProfileSettingsScreen(
                         MetricMiniTile(
                             label = "默认加班倍率",
                             value = "${String.format(Locale.US, "%.1f", profile.overtimeMultiplier)}x",
-                            accent = SafetyAmber,
+                            accent = glass.amberFg,
                             modifier = Modifier.weight(1f)
                         )
                         MetricMiniTile(
                             label = "月薪目标",
                             value = formatMoney(profile.monthlyGoal),
-                            accent = HybridBlue,
+                            accent = glass.hybridFg,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+        }
+
+        item(key = "appearance_card") {
+            LiquidGlassCard(
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = "外观主题",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "液态玻璃 · 外观模式",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "自由切换通透白天模式、深邃黑夜模式或跟随系统",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        ThemeMode.entries.forEachIndexed { idx, mode ->
+                            val icon = when (mode) {
+                                ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
+                                ThemeMode.LIGHT -> Icons.Filled.LightMode
+                                ThemeMode.DARK -> Icons.Filled.DarkMode
+                            }
+                            SegmentedButton(
+                                selected = themeMode == mode,
+                                onClick = { onSelectThemeMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(idx, ThemeMode.entries.size),
+                                icon = {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                modifier = Modifier.testTag("theme_mode_${mode.name.lowercase(Locale.US)}")
+                            ) {
+                                Text(mode.label, maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
@@ -246,10 +306,8 @@ fun ProfileSettingsScreen(
         }
 
         item(key = "offline_privacy_card") {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            LiquidGlassCard(
+                cornerRadius = 18.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -314,7 +372,7 @@ fun ProfileSettingsScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_piece_item")
                 ) {
-                    Text("确认删除", color = DeductionRed)
+                    Text("确认删除", color = glass.deductionFg)
                 }
             },
             dismissButton = {
@@ -332,13 +390,12 @@ private fun PieceItemRowCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(
+    val glass = LocalGlassPalette.current
+    LiquidGlassCard(
+        cornerRadius = 18.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("piece_item_card_${item.id}"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .testTag("piece_item_card_${item.id}")
     ) {
         Row(
             modifier = Modifier
@@ -358,8 +415,8 @@ private fun PieceItemRowCard(
                     if (item.category.isNotBlank()) {
                         Spacer(Modifier.width(8.dp))
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(6.dp)
+                            color = glass.chipFill,
+                            shape = RoundedCornerShape(7.dp)
                         ) {
                             Text(
                                 text = item.category,
@@ -397,7 +454,7 @@ private fun PieceItemRowCard(
                     Icon(
                         imageVector = Icons.Filled.DeleteOutline,
                         contentDescription = "删除计件项",
-                        tint = DeductionRed
+                        tint = glass.deductionFg
                     )
                 }
             }
@@ -509,6 +566,7 @@ private fun EditPieceItemDialog(
     onDismiss: () -> Unit,
     onSave: (PieceItem) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     var name by remember { mutableStateOf(initialItem?.name ?: "") }
     var category by remember { mutableStateOf(initialItem?.category ?: "") }
     var unitPrice by remember {
@@ -563,7 +621,7 @@ private fun EditPieceItemDialog(
                     )
                 }
                 errorMsg?.let {
-                    Text(text = it, style = MaterialTheme.typography.bodySmall, color = DeductionRed)
+                    Text(text = it, style = MaterialTheme.typography.bodySmall, color = glass.deductionFg)
                 }
             }
         },

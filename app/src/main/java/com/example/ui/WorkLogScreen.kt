@@ -1,8 +1,8 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,11 +31,10 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -73,17 +73,9 @@ import com.example.data.PersonalProfile
 import com.example.data.PieceItem
 import com.example.data.WorkLog
 import com.example.data.WorkMode
-import com.example.ui.theme.CobaltDark
-import com.example.ui.theme.CobaltPrimary
-import com.example.ui.theme.DeductionRed
-import com.example.ui.theme.DeductionRedBg
-import com.example.ui.theme.HybridBlue
-import com.example.ui.theme.HybridBlueBg
+import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SafetyAmber
 import com.example.ui.theme.SafetyAmberBright
-import com.example.ui.theme.SafetyAmberContainer
-import com.example.ui.theme.SubsidyGreen
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -96,6 +88,7 @@ fun WorkLogScreen(
     onSaveWorkLog: (WorkLog) -> Unit,
     onDeleteWorkLog: (WorkLog) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     var modeFilter by remember { mutableStateOf<WorkMode?>(null) }
     var editingLog by remember { mutableStateOf<WorkLog?>(null) }
     var showSheet by remember { mutableStateOf(false) }
@@ -109,7 +102,7 @@ fun WorkLogScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "hero_banner") {
@@ -124,19 +117,19 @@ fun WorkLogScreen(
                     MetricMiniTile(
                         label = "本日计件/计时",
                         value = formatMoney(data.dailySummary.totalEarnings),
-                        accent = SubsidyGreen,
+                        accent = glass.subsidyFg,
                         modifier = Modifier.weight(1f)
                     )
                     MetricMiniTile(
                         label = "本日合格数",
                         value = "${data.dailySummary.qualifiedPieces} 件",
-                        accent = CobaltPrimary,
+                        accent = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     MetricMiniTile(
                         label = "本日工时",
                         value = formatHours(data.dailySummary.totalHours),
-                        accent = SafetyAmber,
+                        accent = glass.amberFg,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -154,6 +147,10 @@ fun WorkLogScreen(
             }
 
             item(key = "mode_filters") {
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    containerColor = glass.chipFill,
+                    selectedContainerColor = glass.chipSelectedFill
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,6 +161,7 @@ fun WorkLogScreen(
                         selected = modeFilter == null,
                         onClick = { modeFilter = null },
                         label = { Text("全部 (${data.dailyLogs.size})") },
+                        colors = chipColors,
                         modifier = Modifier.testTag("filter_mode_all")
                     )
                     WorkMode.entries.forEach { mode ->
@@ -172,6 +170,7 @@ fun WorkLogScreen(
                             selected = modeFilter == mode,
                             onClick = { modeFilter = if (modeFilter == mode) null else mode },
                             label = { Text("${mode.label} ($count)") },
+                            colors = chipColors,
                             modifier = Modifier.testTag("filter_mode_${mode.name.lowercase(Locale.US)}")
                         )
                     }
@@ -207,11 +206,12 @@ fun WorkLogScreen(
             },
             icon = { Icon(Icons.Filled.Add, contentDescription = "新增记工") },
             text = { Text("记一笔", fontWeight = FontWeight.SemiBold) },
+            shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp)
+                .padding(end = 16.dp, bottom = 14.dp)
                 .testTag("add_worklog_fab")
         )
     }
@@ -248,7 +248,7 @@ fun WorkLogScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_worklog")
                 ) {
-                    Text("确认删除", color = DeductionRed)
+                    Text("确认删除", color = glass.deductionFg)
                 }
             },
             dismissButton = {
@@ -263,115 +263,139 @@ fun WorkLogScreen(
 @Composable
 private fun PersonalHeroBanner(data: PersonalDashboardData) {
     val report = data.monthlyReport
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val glass = LocalGlassPalette.current
+    val shape = RoundedCornerShape(24.dp)
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.65f),
+            Color.White.copy(alpha = 0.20f),
+            Color.White.copy(alpha = 0.08f)
+        )
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(184.dp)
+            .shadow(
+                elevation = 14.dp,
+                shape = shape,
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+            )
+            .clip(shape)
+            .border(1.2.dp, rimBrush, shape)
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_factory_hero_1795046732033),
+            contentDescription = "个人工计通概览横幅",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
+                    )
+                )
+        )
+        // Specular liquid glass top highlight reflection
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(176.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_factory_hero_1795046732033),
-                contentDescription = "个人工计通概览横幅",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                CobaltDark.copy(alpha = 0.94f),
-                                CobaltPrimary.copy(alpha = 0.84f),
-                                CobaltDark.copy(alpha = 0.72f)
-                            )
-                        )
+                .height(64.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
                     )
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column {
+                    Text(
+                        text = "${report.monthKey} 本月预计实发",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.88f)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = formatMoney(report.netPayable),
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Surface(
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.border(
+                        width = 0.8.dp,
+                        color = Color.White.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
                         Text(
-                            text = "${report.monthKey} 本月预计实发",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "本月已出勤",
+                            style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.85f)
                         )
-                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = formatMoney(report.netPayable),
-                            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
-                            color = Color.White,
+                            text = "${report.workDays} 天",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
+                            color = SafetyAmberBright,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Surface(
-                        color = Color.White.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text(
-                                text = "本月已出勤",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
-                            Text(
-                                text = "${report.workDays} 天",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                                color = SafetyAmberBright,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
                 }
+            }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val pct = (report.goalProgress * 100f).toInt()
-                        Text(
-                            text = if (report.monthlyGoal > 0) {
-                                "月薪目标 ${formatMoney(report.monthlyGoal)} · 已达 $pct%"
-                            } else {
-                                "本月计件 ${formatMoney(report.piecePay)} · 计时 ${formatMoney(report.hourlyPay)}"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
-                        Text(
-                            text = "累计 ${formatHours(report.totalHours)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                            color = SafetyAmberBright
-                        )
-                    }
-                    if (report.monthlyGoal > 0) {
-                        LinearProgressIndicator(
-                            progress = { report.goalProgress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = SafetyAmberBright,
-                            trackColor = Color.White.copy(alpha = 0.22f)
-                        )
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val pct = (report.goalProgress * 100f).toInt()
+                    Text(
+                        text = if (report.monthlyGoal > 0) {
+                            "月薪目标 ${formatMoney(report.monthlyGoal)} · 已达 $pct%"
+                        } else {
+                            "本月计件 ${formatMoney(report.piecePay)} · 计时 ${formatMoney(report.hourlyPay)}"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.92f)
+                    )
+                    Text(
+                        text = "累计 ${formatHours(report.totalHours)}",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                        color = SafetyAmberBright
+                    )
+                }
+                if (report.monthlyGoal > 0) {
+                    LinearProgressIndicator(
+                        progress = { report.goalProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = SafetyAmberBright,
+                        trackColor = Color.White.copy(alpha = 0.24f)
+                    )
                 }
             }
         }
@@ -384,21 +408,20 @@ private fun PersonalWorkLogCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     val (modeBg, modeFg) = when (log.modeEnum) {
-        WorkMode.PIECE -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        WorkMode.HOURLY -> SafetyAmberContainer to SafetyAmber
-        WorkMode.HYBRID -> HybridBlueBg to HybridBlue
+        WorkMode.PIECE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) to MaterialTheme.colorScheme.onPrimaryContainer
+        WorkMode.HOURLY -> glass.amberBg to glass.amberFg
+        WorkMode.HYBRID -> glass.hybridBg to glass.hybridFg
     }
 
-    Card(
+    LiquidGlassCard(
+        cornerRadius = 20.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("worklog_card_${log.id}"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .testTag("worklog_card_${log.id}")
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(15.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -410,7 +433,7 @@ private fun PersonalWorkLogCard(
                 ) {
                     Surface(
                         color = modeBg,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(9.dp)
                     ) {
                         Text(
                             text = log.modeEnum.label,
@@ -452,7 +475,7 @@ private fun PersonalWorkLogCard(
                         Icon(
                             imageVector = Icons.Filled.Verified,
                             contentDescription = "合格产量",
-                            tint = SubsidyGreen,
+                            tint = glass.subsidyFg,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
@@ -468,7 +491,7 @@ private fun PersonalWorkLogCard(
                         Icon(
                             imageVector = Icons.Filled.Schedule,
                             contentDescription = "工时",
-                            tint = SafetyAmber,
+                            tint = glass.amberFg,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
@@ -494,13 +517,13 @@ private fun PersonalWorkLogCard(
                 ) {
                     if (log.defectQuantity > 0L) {
                         Surface(
-                            color = DeductionRedBg,
+                            color = glass.deductionBg,
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
                                 text = "次品 ${log.defectQuantity}${log.unitLabel}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = DeductionRed,
+                                color = glass.deductionFg,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -525,7 +548,7 @@ private fun PersonalWorkLogCard(
             }
 
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -555,7 +578,7 @@ private fun PersonalWorkLogCard(
                         Icon(
                             imageVector = Icons.Filled.DeleteOutline,
                             contentDescription = "删除记工",
-                            tint = DeductionRed
+                            tint = glass.deductionFg
                         )
                     }
                 }
@@ -574,6 +597,7 @@ private fun PersonalWorkLogSheet(
     onDismiss: () -> Unit,
     onSave: (WorkLog) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var workMode by remember { mutableStateOf(initialLog?.modeEnum ?: WorkMode.PIECE) }
     var workDate by remember { mutableStateOf(initialLog?.workDate ?: selectedDate) }
@@ -634,7 +658,8 @@ private fun PersonalWorkLogSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
     ) {
         Column(
             modifier = Modifier
@@ -866,9 +891,10 @@ private fun PersonalWorkLogSheet(
                     .testTag("worklog_notes_input")
             )
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            LiquidGlassCard(
+                cornerRadius = 16.dp,
+                tintColor = MaterialTheme.colorScheme.primary,
+                borderTint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -882,7 +908,7 @@ private fun PersonalWorkLogSheet(
                         Text(
                             text = "本笔预计工钱",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = when (workMode) {
@@ -891,7 +917,7 @@ private fun PersonalWorkLogSheet(
                                 WorkMode.HYBRID -> "计件 ${formatMoney(previewPiecePay)} + 计时 ${formatMoney(previewHourlyPay)}"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
@@ -907,7 +933,7 @@ private fun PersonalWorkLogSheet(
                 Text(
                     text = msg,
                     style = MaterialTheme.typography.bodySmall,
-                    color = DeductionRed
+                    color = glass.deductionFg
                 )
             }
 
