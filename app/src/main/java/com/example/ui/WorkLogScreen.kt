@@ -7,12 +7,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventNote
@@ -69,6 +74,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AdjustmentRecord
+import com.example.data.AdjustmentType
 import com.example.data.PersonalProfile
 import com.example.data.PieceItem
 import com.example.data.WorkLog
@@ -76,6 +83,7 @@ import com.example.data.WorkMode
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.SafetyAmberBright
+import com.example.viewmodel.DayQuickInfo
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -84,6 +92,7 @@ import kotlin.math.roundToLong
 fun WorkLogScreen(
     data: PersonalDashboardData,
     onStepDate: (Int) -> Unit,
+    onSelectDate: (String) -> Unit,
     onSelectToday: () -> Unit,
     onSaveWorkLog: (WorkLog) -> Unit,
     onDeleteWorkLog: (WorkLog) -> Unit
@@ -92,6 +101,7 @@ fun WorkLogScreen(
     var modeFilter by remember { mutableStateOf<WorkMode?>(null) }
     var editingLog by remember { mutableStateOf<WorkLog?>(null) }
     var showSheet by remember { mutableStateOf(false) }
+    var showCalendarPicker by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<WorkLog?>(null) }
 
     val filteredLogs = remember(data.dailyLogs, modeFilter) {
@@ -102,48 +112,49 @@ fun WorkLogScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "hero_banner") {
                 PersonalHeroBanner(data = data)
             }
 
-            item(key = "today_metrics") {
+            item(key = "date_selector") {
+                DailyDateSelectorCard(
+                    selectedDate = data.selectedDate,
+                    logCount = data.dailySummary.logCount,
+                    adjustmentCount = data.dailyAdjustments.size,
+                    onPreviousDay = { onStepDate(-1) },
+                    onNextDay = { onStepDate(1) },
+                    onOpenDatePicker = { showCalendarPicker = true },
+                    onJumpToday = onSelectToday
+                )
+            }
+
+            item(key = "day_metrics") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MetricMiniTile(
-                        label = "本日计件/计时",
+                        label = "当日工钱",
                         value = formatMoney(data.dailySummary.totalEarnings),
                         accent = glass.subsidyFg,
                         modifier = Modifier.weight(1f)
                     )
                     MetricMiniTile(
-                        label = "本日合格数",
-                        value = "${data.dailySummary.qualifiedPieces} 件",
+                        label = "当日合格数",
+                        value = "${data.dailySummary.qualifiedPieces}件",
                         accent = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     MetricMiniTile(
-                        label = "本日工时",
+                        label = "当日工时",
                         value = formatHours(data.dailySummary.totalHours),
                         accent = glass.amberFg,
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-
-            item(key = "date_stepper") {
-                PeriodStepperBar(
-                    label = data.selectedDate,
-                    subtitle = "点击回到今天 · 本日共 ${data.dailySummary.logCount} 笔记录",
-                    onPrevious = { onStepDate(-1) },
-                    onNext = { onStepDate(1) },
-                    onCenterClick = onSelectToday,
-                    testTagPrefix = "worklog_date"
-                )
             }
 
             item(key = "mode_filters") {
@@ -160,7 +171,7 @@ fun WorkLogScreen(
                     FilterChip(
                         selected = modeFilter == null,
                         onClick = { modeFilter = null },
-                        label = { Text("全部 (${data.dailyLogs.size})") },
+                        label = { Text("全部 (${data.dailyLogs.size})", maxLines = 1) },
                         colors = chipColors,
                         modifier = Modifier.testTag("filter_mode_all")
                     )
@@ -169,7 +180,7 @@ fun WorkLogScreen(
                         FilterChip(
                             selected = modeFilter == mode,
                             onClick = { modeFilter = if (modeFilter == mode) null else mode },
-                            label = { Text("${mode.label} ($count)") },
+                            label = { Text("${mode.label} ($count)", maxLines = 1) },
                             colors = chipColors,
                             modifier = Modifier.testTag("filter_mode_${mode.name.lowercase(Locale.US)}")
                         )
@@ -181,8 +192,8 @@ fun WorkLogScreen(
                 item(key = "empty_logs") {
                     EmptyStatePanel(
                         icon = Icons.Filled.EventNote,
-                        title = "这一天还没有记工记录",
-                        subtitle = "点击右下角「记一笔」，快速记录今天的计件数量或加班工时"
+                        title = "${data.selectedDate} 暂无记工记录",
+                        subtitle = "点击上方「选日期」切换其他日期查看，或点右下角「记一笔」新增记录"
                     )
                 }
             } else {
@@ -197,6 +208,15 @@ fun WorkLogScreen(
                     )
                 }
             }
+
+            if (data.dailyAdjustments.isNotEmpty()) {
+                item(key = "daily_adjustments_card") {
+                    DailyAdjustmentsSummaryCard(
+                        date = data.selectedDate,
+                        adjustments = data.dailyAdjustments
+                    )
+                }
+            }
         }
 
         ExtendedFloatingActionButton(
@@ -205,7 +225,7 @@ fun WorkLogScreen(
                 showSheet = true
             },
             icon = { Icon(Icons.Filled.Add, contentDescription = "新增记工") },
-            text = { Text("记一笔", fontWeight = FontWeight.SemiBold) },
+            text = { Text("记一笔", fontWeight = FontWeight.SemiBold, maxLines = 1) },
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -216,12 +236,26 @@ fun WorkLogScreen(
         )
     }
 
+    if (showCalendarPicker) {
+        LiquidGlassCalendarSheet(
+            initialDate = data.selectedDate,
+            dailyQuickStats = data.dailyQuickStats,
+            confirmButtonLabel = "查看当日数据",
+            onDismiss = { showCalendarPicker = false },
+            onDateConfirmed = { picked ->
+                onSelectDate(picked)
+                showCalendarPicker = false
+            }
+        )
+    }
+
     if (showSheet) {
         PersonalWorkLogSheet(
             initialLog = editingLog,
             selectedDate = data.selectedDate,
             profile = data.profile,
             pieceItems = data.pieceItems,
+            dailyQuickStats = data.dailyQuickStats,
             onDismiss = { showSheet = false },
             onSave = { log ->
                 onSaveWorkLog(log)
@@ -276,7 +310,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(184.dp)
+            .heightIn(min = 168.dp)
             .shadow(
                 elevation = 14.dp,
                 shape = shape,
@@ -290,22 +324,21 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
             painter = painterResource(id = R.drawable.img_factory_hero_1795046732033),
             contentDescription = "个人工计通概览横幅",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.matchParentSize()
         )
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .background(
                     Brush.linearGradient(
                         colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
                     )
                 )
         )
-        // Specular liquid glass top highlight reflection
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(60.dp)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
@@ -314,29 +347,35 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
         )
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${report.monthKey} 本月预计实发",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.88f)
+                        color = Color.White.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = formatMoney(report.netPayable),
                         style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
                         color = Color.White,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(10.dp))
                 Surface(
                     color = Color.White.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(14.dp),
@@ -353,13 +392,16 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                         Text(
                             text = "本月已出勤",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = Color.White.copy(alpha = 0.85f),
+                            maxLines = 1
                         )
                         Text(
                             text = "${report.workDays} 天",
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
                             color = SafetyAmberBright,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -368,22 +410,29 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     val pct = (report.goalProgress * 100f).toInt()
                     Text(
                         text = if (report.monthlyGoal > 0) {
                             "月薪目标 ${formatMoney(report.monthlyGoal)} · 已达 $pct%"
                         } else {
-                            "本月计件 ${formatMoney(report.piecePay)} · 计时 ${formatMoney(report.hourlyPay)}"
+                            "计件 ${formatMoney(report.piecePay)} · 计时 ${formatMoney(report.hourlyPay)}"
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.92f)
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         text = "累计 ${formatHours(report.totalHours)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                        color = SafetyAmberBright
+                        color = SafetyAmberBright,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
                 if (report.monthlyGoal > 0) {
@@ -402,6 +451,70 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
     }
 }
 
+@Composable
+private fun DailyAdjustmentsSummaryCard(
+    date: String,
+    adjustments: List<AdjustmentRecord>
+) {
+    val glass = LocalGlassPalette.current
+    LiquidGlassCard(
+        cornerRadius = 18.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("daily_adjustments_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.CardGiftcard,
+                    contentDescription = "当日奖惩",
+                    tint = glass.amberFg,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "$date 当日补贴与扣罚 (${adjustments.size}笔)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            adjustments.forEach { adj ->
+                val isSub = adj.typeEnum == AdjustmentType.SUBSIDY
+                val fg = if (isSub) glass.subsidyFg else glass.deductionFg
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${adj.category} · ${adj.reason.ifBlank { adj.typeEnum.label }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = (if (isSub) "+" else "-") + formatMoney(adj.amount),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFontFamily),
+                        color = fg,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PersonalWorkLogCard(
     log: WorkLog,
@@ -440,6 +553,8 @@ private fun PersonalWorkLogCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = modeFg,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -454,21 +569,23 @@ private fun PersonalWorkLogCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
                 Text(
                     text = formatMoney(log.totalEarnings),
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
             Spacer(Modifier.height(10.dp))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (log.modeEnum != WorkMode.HOURLY) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -482,7 +599,8 @@ private fun PersonalWorkLogCard(
                         Text(
                             text = "${log.qualifiedQuantity}${log.unitLabel} × ¥${String.format(Locale.US, "%.2f", log.unitPrice)}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
                         )
                     }
                 }
@@ -503,7 +621,8 @@ private fun PersonalWorkLogCard(
                         Text(
                             text = hoursDesc,
                             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
@@ -511,9 +630,9 @@ private fun PersonalWorkLogCard(
 
             if (log.defectQuantity > 0L || log.modeEnum == WorkMode.HYBRID) {
                 Spacer(Modifier.height(6.dp))
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (log.defectQuantity > 0L) {
                         Surface(
@@ -524,6 +643,7 @@ private fun PersonalWorkLogCard(
                                 text = "次品 ${log.defectQuantity}${log.unitLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = glass.deductionFg,
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -532,7 +652,9 @@ private fun PersonalWorkLogCard(
                         Text(
                             text = "计件 ${formatMoney(log.pieceEarnings)} · 计时 ${formatMoney(log.hourlyEarnings)}",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -558,7 +680,8 @@ private fun PersonalWorkLogCard(
                 Text(
                     text = log.workDate,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
                 Row {
                     IconButton(
@@ -594,6 +717,7 @@ private fun PersonalWorkLogSheet(
     selectedDate: String,
     profile: PersonalProfile,
     pieceItems: List<PieceItem>,
+    dailyQuickStats: Map<String, DayQuickInfo>,
     onDismiss: () -> Unit,
     onSave: (WorkLog) -> Unit
 ) {
@@ -601,6 +725,7 @@ private fun PersonalWorkLogSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var workMode by remember { mutableStateOf(initialLog?.modeEnum ?: WorkMode.PIECE) }
     var workDate by remember { mutableStateOf(initialLog?.workDate ?: selectedDate) }
+    var showInnerDatePicker by remember { mutableStateOf(false) }
     var selectedPieceItemId by remember {
         mutableStateOf(initialLog?.pieceItemId ?: pieceItems.firstOrNull()?.id.orEmpty())
     }
@@ -693,6 +818,15 @@ private fun PersonalWorkLogSheet(
                 onValueChange = { workDate = it },
                 label = { Text("记工日期 (YYYY-MM-DD)") },
                 singleLine = true,
+                trailingIcon = {
+                    IconButton(onClick = { showInnerDatePicker = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.CalendarMonth,
+                            contentDescription = "打开日历选择日期",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("worklog_date_input")
@@ -721,7 +855,7 @@ private fun PersonalWorkLogSheet(
                                     unitPriceText = item.unitPrice.toString()
                                     unitLabel = item.unitLabel
                                 },
-                                label = { Text("${item.name} ¥${item.unitPrice}/${item.unitLabel}") }
+                                label = { Text("${item.name} ¥${item.unitPrice}/${item.unitLabel}", maxLines = 1) }
                             )
                         }
                     }
@@ -871,7 +1005,12 @@ private fun PersonalWorkLogSheet(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("1.5" to "平时 1.5x", "2.0" to "周末 2.0x", "3.0" to "节假 3.0x").forEach { (m, lbl) ->
                         SuggestionChip(
                             onClick = { overtimeMultiplierText = m },
@@ -904,7 +1043,7 @@ private fun PersonalWorkLogSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "本笔预计工钱",
                             style = MaterialTheme.typography.labelLarge,
@@ -917,14 +1056,19 @@ private fun PersonalWorkLogSheet(
                                 WorkMode.HYBRID -> "计件 ${formatMoney(previewPiecePay)} + 计时 ${formatMoney(previewHourlyPay)}"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = formatMoney(previewTotal),
                         style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MonoFontFamily),
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -986,6 +1130,19 @@ private fun PersonalWorkLogSheet(
                 )
             }
         }
+    }
+
+    if (showInnerDatePicker) {
+        LiquidGlassCalendarSheet(
+            initialDate = workDate,
+            dailyQuickStats = dailyQuickStats,
+            confirmButtonLabel = "使用该日期",
+            onDismiss = { showInnerDatePicker = false },
+            onDateConfirmed = { picked ->
+                workDate = picked
+                showInnerDatePicker = false
+            }
+        )
     }
 }
 

@@ -225,9 +225,11 @@ private fun PersonalWorkLogShell(
                                         text = stringResource(R.string.app_name),
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onBackground,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = when (selectedTab) {
                                             0 -> "个人记工"
@@ -236,7 +238,9 @@ private fun PersonalWorkLogShell(
                                             else -> "工价与设置"
                                         },
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             },
@@ -246,7 +250,7 @@ private fun PersonalWorkLogShell(
                                     onClick = onToggleDarkMode,
                                     shape = CircleShape,
                                     modifier = Modifier
-                                        .padding(end = 8.dp)
+                                        .padding(end = 6.dp)
                                         .testTag("theme_mode_toggle_button")
                                 ) {
                                     Icon(
@@ -265,11 +269,12 @@ private fun PersonalWorkLogShell(
                                         shape = RoundedCornerShape(20.dp),
                                         selected = selectedTab == 3,
                                         modifier = Modifier
-                                            .padding(end = 12.dp)
+                                            .padding(end = 10.dp)
+                                            .widthIn(max = 120.dp)
                                             .testTag("profile_quick_chip")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Icon(
@@ -379,6 +384,7 @@ private fun PersonalWorkLogShell(
                                         0 -> WorkLogScreen(
                                             data = data,
                                             onStepDate = viewModel::stepDate,
+                                            onSelectDate = viewModel::selectDate,
                                             onSelectToday = viewModel::selectToday,
                                             onSaveWorkLog = viewModel::saveWorkLog,
                                             onDeleteWorkLog = viewModel::deleteWorkLog

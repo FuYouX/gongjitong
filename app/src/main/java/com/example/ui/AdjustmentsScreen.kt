@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -62,6 +63,7 @@ import com.example.data.AdjustmentRecord
 import com.example.data.AdjustmentType
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
+import com.example.viewmodel.DayQuickInfo
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
 
@@ -283,6 +285,7 @@ fun AdjustmentsScreen(
         PersonalAdjustmentSheet(
             initialRecord = editingRecord,
             defaultDate = defaultDate,
+            dailyQuickStats = data.dailyQuickStats,
             onDismiss = { showSheet = false },
             onSave = { rec ->
                 onSaveAdjustment(rec)
@@ -423,6 +426,7 @@ private fun PersonalAdjustmentCard(
 private fun PersonalAdjustmentSheet(
     initialRecord: AdjustmentRecord?,
     defaultDate: String,
+    dailyQuickStats: Map<String, DayQuickInfo>,
     onDismiss: () -> Unit,
     onSave: (AdjustmentRecord) -> Unit
 ) {
@@ -430,6 +434,7 @@ private fun PersonalAdjustmentSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var type by remember { mutableStateOf(initialRecord?.typeEnum ?: AdjustmentType.SUBSIDY) }
     var recordDate by remember { mutableStateOf(initialRecord?.recordDate ?: defaultDate) }
+    var showInnerDatePicker by remember { mutableStateOf(false) }
     var category by remember {
         mutableStateOf(initialRecord?.category ?: SUBSIDY_PRESETS.first())
     }
@@ -528,10 +533,19 @@ private fun PersonalAdjustmentSheet(
                 OutlinedTextField(
                     value = recordDate,
                     onValueChange = { recordDate = it },
-                    label = { Text("日期 (YYYY-MM-DD)") },
+                    label = { Text("日期") },
                     singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = { showInnerDatePicker = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.CalendarMonth,
+                                contentDescription = "选择日期",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.15f)
                         .testTag("adjustment_date_input")
                 )
             }
@@ -604,5 +618,18 @@ private fun PersonalAdjustmentSheet(
                 )
             }
         }
+    }
+
+    if (showInnerDatePicker) {
+        LiquidGlassCalendarSheet(
+            initialDate = recordDate,
+            dailyQuickStats = dailyQuickStats,
+            confirmButtonLabel = "使用该日期",
+            onDismiss = { showInnerDatePicker = false },
+            onDateConfirmed = { picked ->
+                recordDate = picked
+                showInnerDatePicker = false
+            }
+        )
     }
 }

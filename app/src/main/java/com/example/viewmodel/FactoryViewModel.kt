@@ -38,13 +38,24 @@ sealed interface UiState<out T> {
     data class Error(val message: String) : UiState<Nothing>
 }
 
+data class DayQuickInfo(
+    val date: String,
+    val logCount: Int,
+    val qualifiedPieces: Long,
+    val totalHours: Double,
+    val totalEarnings: Double,
+    val adjustmentCount: Int
+)
+
 data class PersonalDashboardData(
     val profile: PersonalProfile,
     val pieceItems: List<PieceItem>,
     val selectedDate: String,
     val selectedMonthKey: String,
     val dailyLogs: List<WorkLog>,
+    val dailyAdjustments: List<AdjustmentRecord>,
     val dailySummary: PersonalDailySummary,
+    val dailyQuickStats: Map<String, DayQuickInfo>,
     val monthWorkLogs: List<WorkLog>,
     val monthAdjustments: List<AdjustmentRecord>,
     val monthlyReport: PersonalMonthlyReport
@@ -105,10 +116,27 @@ class FactoryViewModel(
         _selectedMonthKey
     ) { raw, selDate, selMonth ->
         val dailyLogs = raw.workLogs.filter { it.workDate == selDate }
+        val dailyAdjustments = raw.adjustments.filter { it.recordDate == selDate }
         val dailySummary = computeDailySummary(selDate, dailyLogs)
         val monthLogs = raw.workLogs.filter { it.monthKey == selMonth }
         val monthAdjustments = raw.adjustments.filter { it.monthKey == selMonth }
         val monthlyReport = computeMonthlyReport(selMonth, raw.profile, monthLogs, monthAdjustments)
+
+        val logsByDate = raw.workLogs.groupBy { it.workDate }
+        val adjByDate = raw.adjustments.groupBy { it.recordDate }
+        val allDates = logsByDate.keys + adjByDate.keys
+        val dailyQuickStats = allDates.associateWith { d ->
+            val dLogs = logsByDate[d].orEmpty()
+            val dAdj = adjByDate[d].orEmpty()
+            DayQuickInfo(
+                date = d,
+                logCount = dLogs.size,
+                qualifiedPieces = dLogs.sumOf { it.qualifiedQuantity },
+                totalHours = round2(dLogs.sumOf { it.totalHours }),
+                totalEarnings = round2(dLogs.sumOf { it.totalEarnings }),
+                adjustmentCount = dAdj.size
+            )
+        }
 
         PersonalDashboardData(
             profile = raw.profile,
@@ -116,7 +144,9 @@ class FactoryViewModel(
             selectedDate = selDate,
             selectedMonthKey = selMonth,
             dailyLogs = dailyLogs,
+            dailyAdjustments = dailyAdjustments,
             dailySummary = dailySummary,
+            dailyQuickStats = dailyQuickStats,
             monthWorkLogs = monthLogs,
             monthAdjustments = monthAdjustments,
             monthlyReport = monthlyReport
@@ -144,6 +174,13 @@ class FactoryViewModel(
         val next = dateFormatter.format(cal.time)
         _selectedDate.value = next
         _selectedMonthKey.value = next.substring(0, 7)
+    }
+
+    fun selectDate(dateStr: String) {
+        val dateRegex = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        if (!dateRegex.matches(dateStr)) return
+        _selectedDate.value = dateStr
+        _selectedMonthKey.value = dateStr.substring(0, 7)
     }
 
     fun selectToday() {
