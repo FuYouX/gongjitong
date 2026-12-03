@@ -92,6 +92,7 @@ fun formatChineseWeekday(dateStr: String): String {
 fun DailyDateSelectorCard(
     selectedDate: String,
     logCount: Int,
+    expenseCount: Int,
     adjustmentCount: Int,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
@@ -205,9 +206,12 @@ fun DailyDateSelectorCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 val summaryText = buildString {
-                    append("当日记工 $logCount 笔")
+                    append("记工 ${logCount}笔")
+                    if (expenseCount > 0) {
+                        append(" · 支出 ${expenseCount}笔")
+                    }
                     if (adjustmentCount > 0) {
-                        append(" · 奖惩 $adjustmentCount 笔")
+                        append(" · 奖惩 ${adjustmentCount}笔")
                     }
                 }
                 Text(
@@ -455,6 +459,7 @@ fun LiquidGlassCalendarSheet(
                                 val isTodayCell = cellDate == today
                                 val info = dailyQuickStats[cellDate]
                                 val hasWork = (info?.logCount ?: 0) > 0
+                                val hasExpense = (info?.expenseCount ?: 0) > 0
                                 val hasAdj = (info?.adjustmentCount ?: 0) > 0
                                 val cellShape = RoundedCornerShape(12.dp)
 
@@ -522,13 +527,24 @@ fun LiquidGlassCalendarSheet(
                                                         )
                                                 )
                                             }
-                                            if (hasAdj) {
+                                            if (hasExpense) {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(5.dp)
                                                         .clip(CircleShape)
                                                         .background(
                                                             if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                                            else glass.deductionFg
+                                                        )
+                                                )
+                                            }
+                                            if (hasAdj) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
                                                             else glass.amberFg
                                                         )
                                                 )
@@ -560,33 +576,46 @@ fun LiquidGlassCalendarSheet(
                         .clip(CircleShape)
                         .background(glass.subsidyFg)
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "有记工",
+                    text = "记工",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(glass.deductionFg)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "支出",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
                         .background(glass.amberFg)
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "有补贴/扣罚",
+                    text = "奖惩",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
                         .border(1.2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
                     text = "今日",
                     style = MaterialTheme.typography.labelSmall,
@@ -595,6 +624,8 @@ fun LiquidGlassCalendarSheet(
             }
 
             // Selected Day Live Preview Strip
+            val previewRemain = focusedStats?.netRemaining ?: 0.0
+            val previewColor = if (previewRemain >= 0.0) glass.subsidyFg else glass.deductionFg
             LiquidGlassCard(
                 cornerRadius = 16.dp,
                 tintColor = MaterialTheme.colorScheme.primary,
@@ -618,10 +649,10 @@ fun LiquidGlassCalendarSheet(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (focusedStats != null && (focusedStats.logCount > 0 || focusedStats.adjustmentCount > 0)) {
-                                "记工 ${focusedStats.logCount} 笔 · 合格 ${focusedStats.qualifiedPieces} 件 · ${formatHours(focusedStats.totalHours)}"
+                            text = if (focusedStats != null && (focusedStats.logCount > 0 || focusedStats.expenseCount > 0 || focusedStats.adjustmentCount > 0)) {
+                                "工资 ${formatMoney(focusedStats.totalEarnings)} · 支出 ${formatMoney(focusedStats.expenseTotal)}"
                             } else {
-                                "当日暂无记工记录"
+                                "当日暂无记工与支出记录"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -630,14 +661,21 @@ fun LiquidGlassCalendarSheet(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = formatMoney(focusedStats?.totalEarnings ?: 0.0),
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "当日剩余",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatSignedMoney(previewRemain),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
+                            color = previewColor,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 

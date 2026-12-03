@@ -53,4 +53,16 @@ interface FactoryDao {
 
     @Query("DELETE FROM adjustments WHERE id = :id")
     suspend fun deleteAdjustmentById(id: String)
+
+    @Query("SELECT * FROM daily_expenses ORDER BY recordDate DESC, createdAt DESC")
+    fun observeExpenses(): Flow<List<ExpenseRecord>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertExpense(expense: ExpenseRecord)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExpenses(expenses: List<ExpenseRecord>)
+
+    @Query("DELETE FROM daily_expenses WHERE id = :id")
+    suspend fun deleteExpenseById(id: String)
 }

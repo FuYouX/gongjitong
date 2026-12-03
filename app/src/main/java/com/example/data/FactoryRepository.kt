@@ -15,6 +15,7 @@ class FactoryRepository(
     fun observePieceItems(): Flow<List<PieceItem>> = dao.observePieceItems()
     fun observeWorkLogs(): Flow<List<WorkLog>> = dao.observeWorkLogs()
     fun observeAdjustments(): Flow<List<AdjustmentRecord>> = dao.observeAdjustments()
+    fun observeExpenses(): Flow<List<ExpenseRecord>> = dao.observeExpenses()
 
     suspend fun ensureLocalDataSeeded(): Result<Unit> = runSafe {
         val existing = dao.getProfileOnce()
@@ -78,6 +79,14 @@ class FactoryRepository(
             AdjustmentRecord("adj_03", day2Str, monthKey, AdjustmentType.DEDUCTION.name, "迟到早退", 30.0, "早班打卡晚到5分钟", now - 2000, now - 2000)
         )
         dao.insertAdjustments(starterAdj)
+
+        val starterExpenses = listOf(
+            ExpenseRecord("exp_01", todayStr, monthKey, "餐饮吃饭", 32.0, "午餐+晚餐盒饭", now, now),
+            ExpenseRecord("exp_02", todayStr, monthKey, "交通通勤", 8.0, "公交往返", now - 500, now - 500),
+            ExpenseRecord("exp_03", day1Str, monthKey, "餐饮吃饭", 28.0, "厂区食堂消费", now - 1000, now - 1000),
+            ExpenseRecord("exp_04", day2Str, monthKey, "日用购物", 25.0, "超市买水与洗漱用品", now - 2000, now - 2000)
+        )
+        dao.insertExpenses(starterExpenses)
     }
 
     suspend fun saveProfile(profile: PersonalProfile): Result<Unit> = runSafe {
@@ -195,6 +204,35 @@ class FactoryRepository(
     suspend fun deleteAdjustment(id: String): Result<Unit> = runSafe {
         require(id.isNotBlank()) { "记录ID不能为空" }
         dao.deleteAdjustmentById(id)
+    }
+
+    suspend fun saveExpense(expense: ExpenseRecord): Result<Unit> = runSafe {
+        val dateRegex = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        require(dateRegex.matches(expense.recordDate)) { "日期格式须为 YYYY-MM-DD" }
+        val monthKey = expense.recordDate.substring(0, 7)
+        require(expense.amount > 0.0 && expense.amount <= 1_000_000.0) { "支出金额须大于 0" }
+        val category = expense.category.trim().take(40)
+        require(category.isNotEmpty()) { "请填写支出分类" }
+        val notes = expense.notes.trim().take(300)
+
+        val now = System.currentTimeMillis()
+        val id = expense.id.ifBlank { "exp_${UUID.randomUUID().toString().take(8)}" }
+        dao.upsertExpense(
+            expense.copy(
+                id = id,
+                monthKey = monthKey,
+                category = category,
+                amount = round2(expense.amount),
+                notes = notes,
+                createdAt = if (expense.id.isBlank()) now else expense.createdAt,
+                updatedAt = now
+            )
+        )
+    }
+
+    suspend fun deleteExpense(id: String): Result<Unit> = runSafe {
+        require(id.isNotBlank()) { "支出记录ID不能为空" }
+        dao.deleteExpenseById(id)
     }
 
     private fun buildCalculatedLog(

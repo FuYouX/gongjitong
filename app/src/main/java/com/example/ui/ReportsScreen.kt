@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -93,7 +95,8 @@ fun ReportsScreen(
                             profile = data.profile,
                             report = report,
                             monthLogs = data.monthWorkLogs,
-                            monthAdjustments = data.monthAdjustments
+                            monthAdjustments = data.monthAdjustments,
+                            monthExpenses = data.monthExpenses
                         )
                     } ?: error("无法打开导出文件流")
                 }
@@ -165,25 +168,37 @@ fun ReportsScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
                             selected = chartMode == 0,
                             onClick = { chartMode = 0 },
-                            label = { Text("日收入") },
+                            label = { Text("日收入", maxLines = 1) },
                             colors = chipColors,
                             modifier = Modifier.testTag("chart_mode_earnings")
                         )
                         FilterChip(
+                            selected = chartMode == 3,
+                            onClick = { chartMode = 3 },
+                            label = { Text("日剩余", maxLines = 1) },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("chart_mode_remaining")
+                        )
+                        FilterChip(
                             selected = chartMode == 1,
                             onClick = { chartMode = 1 },
-                            label = { Text("日产量") },
+                            label = { Text("日产量", maxLines = 1) },
                             colors = chipColors,
                             modifier = Modifier.testTag("chart_mode_pieces")
                         )
                         FilterChip(
                             selected = chartMode == 2,
                             onClick = { chartMode = 2 },
-                            label = { Text("日工时") },
+                            label = { Text("日工时", maxLines = 1) },
                             colors = chipColors,
                             modifier = Modifier.testTag("chart_mode_hours")
                         )
@@ -202,7 +217,8 @@ fun ReportsScreen(
                         val peakVal = when (chartMode) {
                             0 -> points.maxOf { it.totalEarnings }
                             1 -> points.maxOf { it.qualifiedPieces.toDouble() }
-                            else -> points.maxOf { it.totalHours }
+                            2 -> points.maxOf { it.totalHours }
+                            else -> points.maxOf { it.netRemaining.coerceAtLeast(0.0) }
                         }
                         val barItems = points.map { pt ->
                             when (chartMode) {
@@ -218,11 +234,17 @@ fun ReportsScreen(
                                     valueLabel = "${pt.qualifiedPieces}",
                                     isAccent = pt.qualifiedPieces.toDouble() >= peakVal && peakVal > 0.0
                                 )
-                                else -> ChartBarItem(
+                                2 -> ChartBarItem(
                                     label = pt.dayLabel,
                                     value = pt.totalHours,
                                     valueLabel = formatHours(pt.totalHours),
                                     isAccent = pt.totalHours >= peakVal && peakVal > 0.0
+                                )
+                                else -> ChartBarItem(
+                                    label = pt.dayLabel,
+                                    value = pt.netRemaining.coerceAtLeast(0.0),
+                                    valueLabel = "${if (pt.netRemaining < 0) "-" else ""}¥${kotlin.math.abs(pt.netRemaining).toInt()}",
+                                    isAccent = pt.netRemaining >= peakVal && peakVal > 0.0
                                 )
                             }
                         }
@@ -258,7 +280,7 @@ fun ReportsScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "包含：月度工资条、每日计件/工时明细、补贴扣罚明细共 3 个工作表",
+                                text = "包含：月度工资条、每日记工明细、补贴扣罚明细、每日支出明细共 4 个工作表",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -304,7 +326,8 @@ fun ReportsScreen(
                                                 profile = data.profile,
                                                 report = report,
                                                 monthLogs = data.monthWorkLogs,
-                                                monthAdjustments = data.monthAdjustments
+                                                monthAdjustments = data.monthAdjustments,
+                                                monthExpenses = data.monthExpenses
                                             )
                                         }
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -542,6 +565,29 @@ private fun PaycheckBreakdownCard(report: PersonalMonthlyReport) {
                     text = formatMoney(report.netPayable),
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
                     color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            PaycheckLineRow("本月日常支出 (-)", "-${formatMoney(report.expenseTotal)}", glass.deductionFg)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "扣除支出后本月净结余",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                val savingsColor = if (report.netSavings >= 0.0) glass.subsidyFg else glass.deductionFg
+                Text(
+                    text = formatSignedMoney(report.netSavings),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
+                    color = savingsColor,
                     fontWeight = FontWeight.Bold
                 )
             }

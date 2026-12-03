@@ -387,7 +387,9 @@ private fun PersonalWorkLogShell(
                                             onSelectDate = viewModel::selectDate,
                                             onSelectToday = viewModel::selectToday,
                                             onSaveWorkLog = viewModel::saveWorkLog,
-                                            onDeleteWorkLog = viewModel::deleteWorkLog
+                                            onDeleteWorkLog = viewModel::deleteWorkLog,
+                                            onSaveExpense = viewModel::saveExpense,
+                                            onDeleteExpense = viewModel::deleteExpense
                                         )
 
                                         1 -> AdjustmentsScreen(

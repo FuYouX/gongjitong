@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AdjustmentRecord
 import com.example.data.AdjustmentType
 import com.example.data.DailyTrendPoint
+import com.example.data.ExpenseRecord
 import com.example.data.FactoryRepository
 import com.example.data.PersonalDailySummary
 import com.example.data.PersonalMonthlyReport
@@ -44,6 +45,9 @@ data class DayQuickInfo(
     val qualifiedPieces: Long,
     val totalHours: Double,
     val totalEarnings: Double,
+    val expenseCount: Int,
+    val expenseTotal: Double,
+    val netRemaining: Double,
     val adjustmentCount: Int
 )
 
@@ -54,10 +58,12 @@ data class PersonalDashboardData(
     val selectedMonthKey: String,
     val dailyLogs: List<WorkLog>,
     val dailyAdjustments: List<AdjustmentRecord>,
+    val dailyExpenses: List<ExpenseRecord>,
     val dailySummary: PersonalDailySummary,
     val dailyQuickStats: Map<String, DayQuickInfo>,
     val monthWorkLogs: List<WorkLog>,
     val monthAdjustments: List<AdjustmentRecord>,
+    val monthExpenses: List<ExpenseRecord>,
     val monthlyReport: PersonalMonthlyReport
 )
 
@@ -89,15 +95,17 @@ class FactoryViewModel(
         val profile: PersonalProfile,
         val pieceItems: List<PieceItem>,
         val workLogs: List<WorkLog>,
-        val adjustments: List<AdjustmentRecord>
+        val adjustments: List<AdjustmentRecord>,
+        val expenses: List<ExpenseRecord>
     )
 
     private val rawDataFlow = combine(
         repository.observeProfile(),
         repository.observePieceItems(),
         repository.observeWorkLogs(),
-        repository.observeAdjustments()
-    ) { profile, items, logs, adjustments ->
+        repository.observeAdjustments(),
+        repository.observeExpenses()
+    ) { profile, items, logs, adjustments, expenses ->
         RawData(
             profile = profile ?: PersonalProfile(),
             pieceItems = items,
@@ -106,6 +114,9 @@ class FactoryViewModel(
             ),
             adjustments = adjustments.sortedWith(
                 compareByDescending<AdjustmentRecord> { it.recordDate }.thenByDescending { it.createdAt }
+            ),
+            expenses = expenses.sortedWith(
+                compareByDescending<ExpenseRecord> { it.recordDate }.thenByDescending { it.createdAt }
             )
         )
     }
@@ -117,23 +128,38 @@ class FactoryViewModel(
     ) { raw, selDate, selMonth ->
         val dailyLogs = raw.workLogs.filter { it.workDate == selDate }
         val dailyAdjustments = raw.adjustments.filter { it.recordDate == selDate }
-        val dailySummary = computeDailySummary(selDate, dailyLogs)
+        val dailyExpenses = raw.expenses.filter { it.recordDate == selDate }
+        val dailySummary = computeDailySummary(selDate, dailyLogs, dailyExpenses)
         val monthLogs = raw.workLogs.filter { it.monthKey == selMonth }
         val monthAdjustments = raw.adjustments.filter { it.monthKey == selMonth }
-        val monthlyReport = computeMonthlyReport(selMonth, raw.profile, monthLogs, monthAdjustments)
+        val monthExpenses = raw.expenses.filter { it.monthKey == selMonth }
+        val monthlyReport = computeMonthlyReport(
+            monthKey = selMonth,
+            profile = raw.profile,
+            monthLogs = monthLogs,
+            monthAdjustments = monthAdjustments,
+            monthExpenses = monthExpenses
+        )
 
         val logsByDate = raw.workLogs.groupBy { it.workDate }
         val adjByDate = raw.adjustments.groupBy { it.recordDate }
-        val allDates = logsByDate.keys + adjByDate.keys
+        val expByDate = raw.expenses.groupBy { it.recordDate }
+        val allDates = logsByDate.keys + adjByDate.keys + expByDate.keys
         val dailyQuickStats = allDates.associateWith { d ->
             val dLogs = logsByDate[d].orEmpty()
             val dAdj = adjByDate[d].orEmpty()
+            val dExp = expByDate[d].orEmpty()
+            val earnings = round2(dLogs.sumOf { it.totalEarnings })
+            val expense = round2(dExp.sumOf { it.amount })
             DayQuickInfo(
                 date = d,
                 logCount = dLogs.size,
                 qualifiedPieces = dLogs.sumOf { it.qualifiedQuantity },
                 totalHours = round2(dLogs.sumOf { it.totalHours }),
-                totalEarnings = round2(dLogs.sumOf { it.totalEarnings }),
+                totalEarnings = earnings,
+                expenseCount = dExp.size,
+                expenseTotal = expense,
+                netRemaining = round2(earnings - expense),
                 adjustmentCount = dAdj.size
             )
         }
@@ -145,10 +171,12 @@ class FactoryViewModel(
             selectedMonthKey = selMonth,
             dailyLogs = dailyLogs,
             dailyAdjustments = dailyAdjustments,
+            dailyExpenses = dailyExpenses,
             dailySummary = dailySummary,
             dailyQuickStats = dailyQuickStats,
             monthWorkLogs = monthLogs,
             monthAdjustments = monthAdjustments,
+            monthExpenses = monthExpenses,
             monthlyReport = monthlyReport
         )
     }
@@ -233,7 +261,7 @@ class FactoryViewModel(
         viewModelScope.launch {
             repository.saveWorkLog(log).fold(
                 onSuccess = {
-                    _snackbarEvents.emit(if (isEdit) "记工记录已修改" else "记工成功，月度工资条已自动更新")
+                    _snackbarEvents.emit(if (isEdit) "记工记录已修改" else "记工成功，当日结余与月度账单已更新")
                 },
                 onFailure = { e -> _snackbarEvents.emit("保存失败：${e.message}") }
             )
@@ -269,11 +297,40 @@ class FactoryViewModel(
         }
     }
 
+    fun saveExpense(expense: ExpenseRecord) {
+        val isEdit = expense.id.isNotBlank()
+        viewModelScope.launch {
+            repository.saveExpense(expense).fold(
+                onSuccess = {
+                    _snackbarEvents.emit(
+                        if (isEdit) "支出记录已修改" else "已记录支出「${expense.category}」，当日结余已重新计算"
+                    )
+                },
+                onFailure = { e -> _snackbarEvents.emit("保存失败：${e.message}") }
+            )
+        }
+    }
+
+    fun deleteExpense(expense: ExpenseRecord) {
+        viewModelScope.launch {
+            repository.deleteExpense(expense.id).fold(
+                onSuccess = { _snackbarEvents.emit("已删除支出「${expense.category}」") },
+                onFailure = { e -> _snackbarEvents.emit("删除失败：${e.message}") }
+            )
+        }
+    }
+
     fun emitMessage(msg: String) {
         viewModelScope.launch { _snackbarEvents.emit(msg) }
     }
 
-    private fun computeDailySummary(date: String, logs: List<WorkLog>): PersonalDailySummary {
+    private fun computeDailySummary(
+        date: String,
+        logs: List<WorkLog>,
+        expenses: List<ExpenseRecord>
+    ): PersonalDailySummary {
+        val totalEarnings = round2(logs.sumOf { it.totalEarnings })
+        val expenseTotal = round2(expenses.sumOf { it.amount })
         return PersonalDailySummary(
             date = date,
             totalPieces = logs.sumOf { it.quantity },
@@ -283,8 +340,11 @@ class FactoryViewModel(
             overtimeHours = round2(logs.sumOf { it.overtimeHours }),
             pieceEarnings = round2(logs.sumOf { it.pieceEarnings }),
             hourlyEarnings = round2(logs.sumOf { it.hourlyEarnings }),
-            totalEarnings = round2(logs.sumOf { it.totalEarnings }),
-            logCount = logs.size
+            totalEarnings = totalEarnings,
+            expenseTotal = expenseTotal,
+            netRemaining = round2(totalEarnings - expenseTotal),
+            logCount = logs.size,
+            expenseCount = expenses.size
         )
     }
 
@@ -292,7 +352,8 @@ class FactoryViewModel(
         monthKey: String,
         profile: PersonalProfile,
         monthLogs: List<WorkLog>,
-        monthAdjustments: List<AdjustmentRecord>
+        monthAdjustments: List<AdjustmentRecord>,
+        monthExpenses: List<ExpenseRecord>
     ): PersonalMonthlyReport {
         val workDays = monthLogs.map { it.workDate }.distinct().size
         val totalPieces = monthLogs.sumOf { it.quantity }
@@ -305,20 +366,27 @@ class FactoryViewModel(
         val subsidyTotal = round2(monthAdjustments.filter { it.typeEnum == AdjustmentType.SUBSIDY }.sumOf { it.amount })
         val deductionTotal = round2(monthAdjustments.filter { it.typeEnum == AdjustmentType.DEDUCTION }.sumOf { it.amount })
         val netPayable = round2((profile.baseSalary + piecePay + hourlyPay + subsidyTotal - deductionTotal).coerceAtLeast(0.0))
+        val expenseTotal = round2(monthExpenses.sumOf { it.amount })
+        val netSavings = round2(netPayable - expenseTotal)
 
-        val dailyTrend = monthLogs
-            .groupBy { it.workDate }
-            .entries
-            .sortedBy { it.key }
-            .map { (dateStr, logs) ->
-                DailyTrendPoint(
-                    dayLabel = dateStr.takeLast(2) + "日",
-                    fullDate = dateStr,
-                    qualifiedPieces = logs.sumOf { it.qualifiedQuantity },
-                    totalHours = round2(logs.sumOf { it.totalHours }),
-                    totalEarnings = round2(logs.sumOf { it.totalEarnings })
-                )
-            }
+        val logsByDate = monthLogs.groupBy { it.workDate }
+        val expByDate = monthExpenses.groupBy { it.recordDate }
+        val trendDates = (logsByDate.keys + expByDate.keys).sorted()
+        val dailyTrend = trendDates.map { dateStr ->
+            val dLogs = logsByDate[dateStr].orEmpty()
+            val dExp = expByDate[dateStr].orEmpty()
+            val earnings = round2(dLogs.sumOf { it.totalEarnings })
+            val expense = round2(dExp.sumOf { it.amount })
+            DailyTrendPoint(
+                dayLabel = dateStr.takeLast(2) + "日",
+                fullDate = dateStr,
+                qualifiedPieces = dLogs.sumOf { it.qualifiedQuantity },
+                totalHours = round2(dLogs.sumOf { it.totalHours }),
+                totalEarnings = earnings,
+                totalExpense = expense,
+                netRemaining = round2(earnings - expense)
+            )
+        }
 
         val pieceBreakdown = monthLogs
             .filter { it.modeEnum != WorkMode.HOURLY && it.qualifiedQuantity > 0 }
@@ -347,6 +415,8 @@ class FactoryViewModel(
             subsidyTotal = subsidyTotal,
             deductionTotal = deductionTotal,
             netPayable = netPayable,
+            expenseTotal = expenseTotal,
+            netSavings = netSavings,
             monthlyGoal = profile.monthlyGoal,
             dailyTrend = dailyTrend,
             pieceBreakdown = pieceBreakdown

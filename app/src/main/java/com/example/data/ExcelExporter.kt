@@ -12,9 +12,10 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Pure-Kotlin OOXML (.xlsx) workbook generator for personal worker salary slips:
- *  1. 个人月度工资条 (Personal Monthly Paycheck Summary)
+ *  1. 个人月度工资条 (Personal Monthly Paycheck & Net Savings Summary)
  *  2. 每日记工明细 (Personal Daily Piece & Time Logs)
  *  3. 补贴与扣罚明细 (Personal Subsidies & Deductions)
+ *  4. 每日支出明细 (Personal Daily Expenses)
  */
 object ExcelExporter {
 
@@ -28,12 +29,13 @@ object ExcelExporter {
         profile: PersonalProfile,
         report: PersonalMonthlyReport,
         monthLogs: List<WorkLog>,
-        monthAdjustments: List<AdjustmentRecord>
+        monthAdjustments: List<AdjustmentRecord>,
+        monthExpenses: List<ExpenseRecord> = emptyList()
     ): Pair<File, android.net.Uri> {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, suggestedFileName(report.monthKey))
         FileOutputStream(file).use { out ->
-            writeWorkbook(out, profile, report, monthLogs, monthAdjustments)
+            writeWorkbook(out, profile, report, monthLogs, monthAdjustments, monthExpenses)
         }
         val uri = FileProvider.getUriForFile(
             context,
@@ -48,11 +50,13 @@ object ExcelExporter {
         profile: PersonalProfile,
         report: PersonalMonthlyReport,
         monthLogs: List<WorkLog>,
-        monthAdjustments: List<AdjustmentRecord>
+        monthAdjustments: List<AdjustmentRecord>,
+        monthExpenses: List<ExpenseRecord> = emptyList()
     ) {
         val sheet1Xml = buildSummarySheetXml(profile, report)
         val sheet2Xml = buildWorkLogsSheetXml(report.monthKey, monthLogs)
         val sheet3Xml = buildAdjustmentsSheetXml(report.monthKey, monthAdjustments)
+        val sheet4Xml = buildExpensesSheetXml(report.monthKey, monthExpenses)
 
         ZipOutputStream(outputStream).use { zip ->
             addZipEntry(zip, "[Content_Types].xml", CONTENT_TYPES_XML)
@@ -63,14 +67,15 @@ object ExcelExporter {
             addZipEntry(zip, "xl/worksheets/sheet1.xml", sheet1Xml)
             addZipEntry(zip, "xl/worksheets/sheet2.xml", sheet2Xml)
             addZipEntry(zip, "xl/worksheets/sheet3.xml", sheet3Xml)
+            addZipEntry(zip, "xl/worksheets/sheet4.xml", sheet4Xml)
         }
     }
 
     private fun buildSummarySheetXml(profile: PersonalProfile, r: PersonalMonthlyReport): String {
-        val colWidths = listOf(22, 18, 28)
+        val colWidths = listOf(24, 18, 30)
         val rows = StringBuilder()
 
-        rows.append(rowXml(1, listOf(textCell("A1", "${profile.workerName} · ${r.monthKey} 个人月度工资条", style = 3))))
+        rows.append(rowXml(1, listOf(textCell("A1", "${profile.workerName} · ${r.monthKey} 个人月度工资条与结余", style = 3))))
         rows.append(
             rowXml(
                 2,
@@ -110,6 +115,30 @@ object ExcelExporter {
                     textCell("A$rowNum", "本月预计实发合计 (元)", style = 5),
                     numCell("B$rowNum", round2(r.netPayable), style = 5),
                     textCell("C$rowNum", "底薪 + 计件 + 计时 + 补贴 - 扣罚", style = 5)
+                )
+            )
+        )
+        rowNum++
+
+        rows.append(
+            rowXml(
+                rowNum,
+                listOf(
+                    textCell("A$rowNum", "本月日常支出 (-元)"),
+                    numCell("B$rowNum", round2(r.expenseTotal), style = 2),
+                    textCell("C$rowNum", "餐饮/交通/日用等每日消费累计")
+                )
+            )
+        )
+        rowNum++
+
+        rows.append(
+            rowXml(
+                rowNum,
+                listOf(
+                    textCell("A$rowNum", "本月扣除支出后净结余 (元)", style = 5),
+                    numCell("B$rowNum", round2(r.netSavings), style = 5),
+                    textCell("C$rowNum", "预计实发工资 - 日常支出", style = 5)
                 )
             )
         )
@@ -180,6 +209,32 @@ object ExcelExporter {
         }
 
         return wrapWorksheet(colWidths, rows.toString(), mergeRef = "A1:E1")
+    }
+
+    private fun buildExpensesSheetXml(monthKey: String, expenses: List<ExpenseRecord>): String {
+        val headers = listOf("日期", "支出分类", "支出金额(元)", "备注")
+        val colWidths = listOf(14, 18, 15, 40)
+        val rows = StringBuilder()
+
+        rows.append(rowXml(1, listOf(textCell("A1", "$monthKey 个人每日支出明细（共 ${expenses.size} 笔）", style = 3))))
+        rows.append(rowXml(2, headers.mapIndexed { idx, title -> textCell("${colRef(idx)}2", title, style = 1) }))
+
+        expenses.sortedByDescending { it.recordDate }.forEachIndexed { i, item ->
+            val r = i + 3
+            rows.append(
+                rowXml(
+                    r,
+                    listOf(
+                        textCell("A$r", item.recordDate),
+                        textCell("B$r", item.category),
+                        numCell("C$r", round2(item.amount), style = 2),
+                        textCell("D$r", item.notes)
+                    )
+                )
+            )
+        }
+
+        return wrapWorksheet(colWidths, rows.toString(), mergeRef = "A1:D1")
     }
 
     private fun wrapWorksheet(colWidths: List<Int>, rowsXml: String, mergeRef: String): String {
@@ -253,6 +308,7 @@ object ExcelExporter {
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 </Types>"""
 
     private const val ROOT_RELS_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -266,6 +322,7 @@ object ExcelExporter {
     <sheet name="个人月度工资条" sheetId="1" r:id="rId1"/>
     <sheet name="每日记工明细" sheetId="2" r:id="rId2"/>
     <sheet name="补贴与扣罚明细" sheetId="3" r:id="rId3"/>
+    <sheet name="每日支出明细" sheetId="4" r:id="rId4"/>
   </sheets>
 </workbook>"""
 
@@ -274,7 +331,8 @@ object ExcelExporter {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
-  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
+  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>"""
 
     private const val STYLES_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

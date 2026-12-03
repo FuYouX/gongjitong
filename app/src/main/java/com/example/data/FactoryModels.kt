@@ -98,6 +98,18 @@ data class AdjustmentRecord(
         get() = AdjustmentType.fromRaw(type)
 }
 
+@Entity(tableName = "daily_expenses")
+data class ExpenseRecord(
+    @PrimaryKey val id: String = "",
+    val recordDate: String = "",
+    val monthKey: String = "",
+    val category: String = "",
+    val amount: Double = 0.0,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 // Computed personal daily & monthly summaries
 data class PersonalDailySummary(
     val date: String,
@@ -109,7 +121,10 @@ data class PersonalDailySummary(
     val pieceEarnings: Double,
     val hourlyEarnings: Double,
     val totalEarnings: Double,
-    val logCount: Int
+    val expenseTotal: Double,
+    val netRemaining: Double,
+    val logCount: Int,
+    val expenseCount: Int
 ) {
     val totalHours: Double get() = regularHours + overtimeHours
     val yieldRatePercent: Double
@@ -121,7 +136,9 @@ data class DailyTrendPoint(
     val fullDate: String,
     val qualifiedPieces: Long,
     val totalHours: Double,
-    val totalEarnings: Double
+    val totalEarnings: Double,
+    val totalExpense: Double,
+    val netRemaining: Double
 )
 
 data class PieceCategorySummary(
@@ -145,6 +162,8 @@ data class PersonalMonthlyReport(
     val subsidyTotal: Double,
     val deductionTotal: Double,
     val netPayable: Double,
+    val expenseTotal: Double,
+    val netSavings: Double,
     val monthlyGoal: Double,
     val dailyTrend: List<DailyTrendPoint>,
     val pieceBreakdown: List<PieceCategorySummary>

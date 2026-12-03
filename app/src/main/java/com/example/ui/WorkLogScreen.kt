@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AdjustmentRecord
 import com.example.data.AdjustmentType
+import com.example.data.ExpenseRecord
 import com.example.data.PersonalProfile
 import com.example.data.PieceItem
 import com.example.data.WorkLog
@@ -95,14 +96,19 @@ fun WorkLogScreen(
     onSelectDate: (String) -> Unit,
     onSelectToday: () -> Unit,
     onSaveWorkLog: (WorkLog) -> Unit,
-    onDeleteWorkLog: (WorkLog) -> Unit
+    onDeleteWorkLog: (WorkLog) -> Unit,
+    onSaveExpense: (ExpenseRecord) -> Unit,
+    onDeleteExpense: (ExpenseRecord) -> Unit
 ) {
     val glass = LocalGlassPalette.current
     var modeFilter by remember { mutableStateOf<WorkMode?>(null) }
     var editingLog by remember { mutableStateOf<WorkLog?>(null) }
     var showSheet by remember { mutableStateOf(false) }
+    var editingExpense by remember { mutableStateOf<ExpenseRecord?>(null) }
+    var showExpenseSheet by remember { mutableStateOf(false) }
     var showCalendarPicker by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<WorkLog?>(null) }
+    var deleteExpenseCandidate by remember { mutableStateOf<ExpenseRecord?>(null) }
 
     val filteredLogs = remember(data.dailyLogs, modeFilter) {
         if (modeFilter == null) data.dailyLogs
@@ -123,6 +129,7 @@ fun WorkLogScreen(
                 DailyDateSelectorCard(
                     selectedDate = data.selectedDate,
                     logCount = data.dailySummary.logCount,
+                    expenseCount = data.dailySummary.expenseCount,
                     adjustmentCount = data.dailyAdjustments.size,
                     onPreviousDay = { onStepDate(-1) },
                     onNextDay = { onStepDate(1) },
@@ -131,30 +138,14 @@ fun WorkLogScreen(
                 )
             }
 
-            item(key = "day_metrics") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MetricMiniTile(
-                        label = "当日工钱",
-                        value = formatMoney(data.dailySummary.totalEarnings),
-                        accent = glass.subsidyFg,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricMiniTile(
-                        label = "当日合格数",
-                        value = "${data.dailySummary.qualifiedPieces}件",
-                        accent = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricMiniTile(
-                        label = "当日工时",
-                        value = formatHours(data.dailySummary.totalHours),
-                        accent = glass.amberFg,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            item(key = "daily_cashflow") {
+                DailyCashflowCard(
+                    summary = data.dailySummary,
+                    onAddExpense = {
+                        editingExpense = null
+                        showExpenseSheet = true
+                    }
+                )
             }
 
             item(key = "mode_filters") {
@@ -207,6 +198,25 @@ fun WorkLogScreen(
                         onDelete = { deleteCandidate = log }
                     )
                 }
+            }
+
+            item(key = "daily_expenses_section") {
+                DailyExpensesCard(
+                    date = data.selectedDate,
+                    expenses = data.dailyExpenses,
+                    totalExpense = data.dailySummary.expenseTotal,
+                    onAddExpense = {
+                        editingExpense = null
+                        showExpenseSheet = true
+                    },
+                    onEditExpense = { exp ->
+                        editingExpense = exp
+                        showExpenseSheet = true
+                    },
+                    onDeleteExpense = { exp ->
+                        deleteExpenseCandidate = exp
+                    }
+                )
             }
 
             if (data.dailyAdjustments.isNotEmpty()) {
@@ -264,6 +274,19 @@ fun WorkLogScreen(
         )
     }
 
+    if (showExpenseSheet) {
+        PersonalExpenseSheet(
+            initialExpense = editingExpense,
+            selectedDate = data.selectedDate,
+            dailyQuickStats = data.dailyQuickStats,
+            onDismiss = { showExpenseSheet = false },
+            onSave = { exp ->
+                onSaveExpense(exp)
+                showExpenseSheet = false
+            }
+        )
+    }
+
     deleteCandidate?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
@@ -271,7 +294,7 @@ fun WorkLogScreen(
             text = {
                 Text(
                     "将删除 ${target.workDate}「${target.pieceItemName.ifBlank { target.modeEnum.label }}」" +
-                        "（${formatMoney(target.totalEarnings)}），月度账单会同步重新计算。"
+                        "（${formatMoney(target.totalEarnings)}），当日结余与月度账单会同步重新计算。"
                 )
             },
             confirmButton = {
@@ -287,6 +310,32 @@ fun WorkLogScreen(
             },
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    deleteExpenseCandidate?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteExpenseCandidate = null },
+            title = { Text("删除该笔支出记录？") },
+            text = {
+                Text("将删除 ${target.recordDate}「${target.category}」（${formatMoney(target.amount)}），当日剩余金额会同步重新计算。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteExpense(target)
+                        deleteExpenseCandidate = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_expense")
+                ) {
+                    Text("确认删除", color = glass.deductionFg)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteExpenseCandidate = null }) {
                     Text("取消")
                 }
             }
