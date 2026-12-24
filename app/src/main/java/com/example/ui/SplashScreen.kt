@@ -80,9 +80,9 @@ fun LiquidGlassSplashOverlay(
 
     val scrimColors = if (isDark) {
         listOf(
-            Color(0xFF040B1A).copy(alpha = 0.62f),
-            Color(0xFF0A1D42).copy(alpha = 0.44f),
-            Color(0xFF030916).copy(alpha = 0.78f)
+            Color(0xFF2A1206).copy(alpha = 0.62f),
+            Color(0xFF7C2D12).copy(alpha = 0.44f),
+            Color(0xFF1C0A10).copy(alpha = 0.78f)
         )
     } else {
         listOf(
@@ -150,8 +150,8 @@ fun LiquidGlassSplashOverlay(
                             Brush.linearGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.32f),
-                                    Color(0xFF155EEF).copy(alpha = 0.38f),
-                                    Color(0xFF0A2E7A).copy(alpha = 0.52f)
+                                    Color(0xFFF97316).copy(alpha = 0.38f),
+                                    Color(0xFF9D174D).copy(alpha = 0.52f)
                                 )
                             )
                         )
@@ -160,7 +160,7 @@ fun LiquidGlassSplashOverlay(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.90f),
-                                    Color(0xFF93C5FD).copy(alpha = 0.45f),
+                                    Color(0xFFFDBA74).copy(alpha = 0.45f),
                                     Color.White.copy(alpha = 0.16f)
                                 )
                             ),

@@ -1,5 +1,8 @@
 package com.example.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,10 +121,13 @@ fun MetricMiniTile(
     label: String,
     value: String,
     accent: Color = MaterialTheme.colorScheme.primary,
+    tileColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     LiquidGlassCard(
-        cornerRadius = 16.dp,
+        cornerRadius = 22.dp,
+        tintColor = tileColor,
+        tintAlpha = 0.9f,
         borderTint = accent,
         modifier = modifier
     ) {
@@ -143,14 +150,11 @@ fun MetricMiniTile(
                 )
             }
             Spacer(Modifier.height(6.dp))
-            Text(
+            AnimatedValueText(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(fontFamily = MonoFontFamily),
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -220,9 +224,16 @@ fun IndustrialBarChart(
     val maxValue = (items.maxOfOrNull { it.value } ?: 1.0).coerceAtLeast(1.0)
     val primaryColor = MaterialTheme.colorScheme.primary
     val accentColor = glass.amberFg
-    val secondaryBarColor = glass.hybridFg
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
+    val growth by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "chart_growth"
+    )
     Column(modifier = modifier.fillMaxWidth()) {
         Canvas(
             modifier = Modifier
@@ -248,13 +259,13 @@ fun IndustrialBarChart(
 
             items.forEachIndexed { idx, item ->
                 val ratio = (item.value / maxValue).toFloat().coerceIn(0.05f, 1f)
-                val barHeight = (h - 8.dp.toPx()) * ratio
+                val barHeight = (h - 8.dp.toPx()) * ratio * growth
                 val left = idx * slotWidth + (slotWidth - barWidth) / 2f
                 val top = h - barHeight
                 val brush = if (item.isAccent) {
-                    Brush.verticalGradient(listOf(accentColor, accentColor.copy(alpha = 0.55f)))
+                    Brush.verticalGradient(listOf(accentColor, accentColor.copy(alpha = 0.75f)))
                 } else {
-                    Brush.verticalGradient(listOf(primaryColor, secondaryBarColor.copy(alpha = 0.72f)))
+                    Brush.verticalGradient(listOf(primaryColor, primaryColor.copy(alpha = 0.72f)))
                 }
                 drawRoundRect(
                     brush = brush,

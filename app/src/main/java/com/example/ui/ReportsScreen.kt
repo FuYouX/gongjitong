@@ -61,7 +61,6 @@ import com.example.data.PersonalMonthlyReport
 import com.example.data.PieceCategorySummary
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SafetyAmberBright
 import com.example.viewmodel.PersonalDashboardData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -434,8 +433,8 @@ private fun PaycheckHeroCard(
                         color = Color.White.copy(alpha = 0.85f)
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = formatMoney(report.netPayable),
+                    AnimatedMoneyText(
+                        amount = report.netPayable,
                         style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
                         color = Color.White,
                         fontWeight = FontWeight.Bold
@@ -453,7 +452,7 @@ private fun PaycheckHeroCard(
                     Text(
                         text = "良品率 ${formatPercent(report.yieldRatePercent)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                        color = SafetyAmberBright,
+                        color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -474,16 +473,17 @@ private fun PaycheckHeroCard(
                         Text(
                             text = "${(report.goalProgress * 100f).toInt()}%",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                            color = SafetyAmberBright
+                            color = Color.White
                         )
                     }
+                    val animatedGoalProgress = rememberAnimatedProgress(report.goalProgress)
                     LinearProgressIndicator(
-                        progress = { report.goalProgress },
+                        progress = { animatedGoalProgress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = SafetyAmberBright,
+                        color = Color.White,
                         trackColor = Color.White.copy(alpha = 0.22f)
                     )
                 }

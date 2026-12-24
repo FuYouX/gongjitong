@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -51,6 +52,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,7 +85,6 @@ import com.example.data.WorkLog
 import com.example.data.WorkMode
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
-import com.example.ui.theme.SafetyAmberBright
 import com.example.viewmodel.DayQuickInfo
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
@@ -229,7 +230,9 @@ fun WorkLogScreen(
             }
         }
 
+        val fabInteractionSource = remember { MutableInteractionSource() }
         ExtendedFloatingActionButton(
+            interactionSource = fabInteractionSource,
             onClick = {
                 editingLog = null
                 showSheet = true
@@ -237,11 +240,12 @@ fun WorkLogScreen(
             icon = { Icon(Icons.Filled.Add, contentDescription = "新增记工") },
             text = { Text("记一笔", fontWeight = FontWeight.SemiBold, maxLines = 1) },
             shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 14.dp)
+                .pressScale(fabInteractionSource, pressedScale = 0.94f)
                 .testTag("add_worklog_fab")
         )
     }
@@ -414,14 +418,11 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = formatMoney(report.netPayable),
+                    AnimatedMoneyText(
+                        amount = report.netPayable,
                         style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
                         color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(Modifier.width(10.dp))
@@ -447,7 +448,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                         Text(
                             text = "${report.workDays} 天",
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                            color = SafetyAmberBright,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false
@@ -479,19 +480,20 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                     Text(
                         text = "累计 ${formatHours(report.totalHours)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                        color = SafetyAmberBright,
+                        color = Color.White,
                         maxLines = 1,
                         softWrap = false
                     )
                 }
                 if (report.monthlyGoal > 0) {
+                    val animatedGoalProgress = rememberAnimatedProgress(report.goalProgress)
                     LinearProgressIndicator(
-                        progress = { report.goalProgress },
+                        progress = { animatedGoalProgress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = SafetyAmberBright,
+                        color = Color.White,
                         trackColor = Color.White.copy(alpha = 0.24f)
                     )
                 }
@@ -975,10 +977,24 @@ private fun PersonalWorkLogSheet(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    listOf(10L, 50L).forEach { delta ->
+                        SuggestionChip(
+                            onClick = { quantityText = (qty - delta).coerceAtLeast(0L).toString() },
+                            label = { Text("-$delta$unitLabel") },
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = glass.quickChipBg,
+                                labelColor = glass.quickChipFg
+                            )
+                        )
+                    }
                     listOf(20L, 50L, 100L, 200L).forEach { delta ->
                         SuggestionChip(
                             onClick = { quantityText = (qty + delta).toString() },
-                            label = { Text("+$delta$unitLabel") }
+                            label = { Text("+$delta$unitLabel") },
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = glass.quickChipBg,
+                                labelColor = glass.quickChipFg
+                            )
                         )
                     }
                 }
@@ -1111,13 +1127,11 @@ private fun PersonalWorkLogSheet(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = formatMoney(previewTotal),
+                    AnimatedMoneyText(
+                        amount = previewTotal,
                         style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MonoFontFamily),
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

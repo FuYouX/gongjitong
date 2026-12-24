@@ -19,6 +19,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -64,6 +66,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassPalette
 import kotlin.math.PI
@@ -172,6 +177,7 @@ fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
     tintColor: Color? = null,
+    tintAlpha: Float? = null,
     borderTint: Color? = null,
     contentPadding: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit
@@ -182,7 +188,7 @@ fun LiquidGlassCard(
     val fillBrush = if (tintColor != null) {
         Brush.linearGradient(
             colors = listOf(
-                tintColor.copy(alpha = if (glass.isDark) 0.24f else 0.16f),
+                tintColor.copy(alpha = tintAlpha ?: if (glass.isDark) 0.24f else 0.16f),
                 glass.cardFillBottom
             )
         )
@@ -214,8 +220,8 @@ fun LiquidGlassCard(
                 .shadow(
                     elevation = if (glass.isDark) 10.dp else 8.dp,
                     shape = shape,
-                    ambientColor = if (glass.isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF155EEF).copy(alpha = 0.12f),
-                    spotColor = if (glass.isDark) Color.Black.copy(alpha = 0.5f) else Color(0xFF155EEF).copy(alpha = 0.14f)
+                    ambientColor = Color.Black.copy(alpha = if (glass.isDark) 0.45f else 0.06f),
+                    spotColor = Color.Black.copy(alpha = if (glass.isDark) 0.5f else 0.08f)
                 )
                 .clip(shape)
                 .background(fillBrush)
@@ -264,14 +270,16 @@ fun LiquidGlassPill(
         colors = listOf(glass.borderHighlight, glass.borderMid, glass.borderShadow)
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
             modifier = modifier
+                .pressScale(interactionSource)
                 .clip(shape)
                 .background(bgColor)
                 .border(1.dp, borderBrush, shape)
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = ripple(bounded = true),
                     role = Role.Button,
                     onClick = onClick
@@ -313,78 +321,101 @@ fun LiquidGlassBottomDock(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
                     elevation = if (glass.isDark) 18.dp else 14.dp,
                     shape = dockShape,
-                    ambientColor = if (glass.isDark) Color.Black.copy(alpha = 0.6f) else Color(0xFF0A2E7A).copy(alpha = 0.16f),
-                    spotColor = if (glass.isDark) Color.Black.copy(alpha = 0.65f) else Color(0xFF0A2E7A).copy(alpha = 0.18f)
+                    ambientColor = Color.Black.copy(alpha = if (glass.isDark) 0.6f else 0.10f),
+                    spotColor = Color.Black.copy(alpha = if (glass.isDark) 0.65f else 0.12f)
                 )
                 .clip(dockShape)
                 .background(Brush.verticalGradient(listOf(glass.dockFillTop, glass.dockFillBottom)))
                 .border(1.2.dp, rimBrush, dockShape)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
-            items.forEachIndexed { idx, item ->
-                val isSelected = selectedIndex == idx
-                val pillColor by animateColorAsState(
-                    targetValue = if (isSelected) glass.dockActivePill else Color.Transparent,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    label = "dock_pill_$idx"
-                )
-                val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    label = "dock_fg_$idx"
-                )
-
-                val itemShape = RoundedCornerShape(22.dp)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(itemShape)
-                        .background(pillColor)
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(
-                                    width = 0.8.dp,
-                                    color = glass.borderHighlight.copy(alpha = if (glass.isDark) 0.25f else 0.75f),
-                                    shape = itemShape
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = true),
-                            role = Role.Tab,
-                            onClick = { onSelect(idx) }
-                        )
-                        .minimumInteractiveComponentSize()
-                        .padding(vertical = 7.dp)
-                        .testTag(item.testTag),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.label,
-                        tint = contentColor,
-                        modifier = Modifier.size(22.dp)
+            val itemCount = items.size.coerceAtLeast(1)
+            val itemWidth = maxWidth / itemCount
+            val indicatorOffset by animateDpAsState(
+                targetValue = itemWidth * selectedIndex.coerceIn(0, itemCount - 1),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "dock_indicator"
+            )
+            // Sliding capsule behind the selected tab
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x = indicatorOffset.roundToPx(), y = 0) }
+                    .width(itemWidth)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(glass.dockActivePill)
+                    .border(
+                        width = 0.8.dp,
+                        color = glass.borderHighlight.copy(alpha = if (glass.isDark) 0.25f else 0.75f),
+                        shape = RoundedCornerShape(22.dp)
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = contentColor,
-                        maxLines = 1
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { idx, item ->
+                    val isSelected = selectedIndex == idx
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "dock_fg_$idx"
                     )
+                    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isSelected) 1.12f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "dock_icon_$idx"
+                    )
+                    val itemShape = RoundedCornerShape(22.dp)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(itemShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(bounded = true),
+                                role = Role.Tab,
+                                onClick = { onSelect(idx) }
+                            )
+                            .minimumInteractiveComponentSize()
+                            .padding(vertical = 7.dp)
+                            .testTag(item.testTag),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                            contentDescription = item.label,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -427,7 +458,7 @@ fun LiquidGlassNavRail(
                 label = "rail_pill_$idx"
             )
             val contentColor by animateColorAsState(
-                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                 label = "rail_fg_$idx"
             )

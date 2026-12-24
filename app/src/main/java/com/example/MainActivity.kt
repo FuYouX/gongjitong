@@ -7,7 +7,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -29,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.LightMode
@@ -44,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -216,7 +223,27 @@ private fun PersonalWorkLogShell(
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground,
                     contentWindowInsets = WindowInsets.safeDrawing,
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    snackbarHost = {
+                            SnackbarHost(snackbarHostState) { snackbarData ->
+                                Snackbar(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                                    contentColor = MaterialTheme.colorScheme.inverseOnSurface
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(snackbarData.visuals.message)
+                                    }
+                                }
+                            }
+                        },
                     topBar = {
                         TopAppBar(
                             title = {
@@ -380,7 +407,19 @@ private fun PersonalWorkLogShell(
 
                                 is UiState.Success -> {
                                     val data = state.data
-                                    when (selectedTab) {
+                                    AnimatedContent(
+                                        targetState = selectedTab,
+                                        transitionSpec = {
+                                            val direction = if (targetState > initialState) 1 else -1
+                                            (slideInHorizontally(tween(260)) { direction * it / 6 } + fadeIn(tween(260)))
+                                                .togetherWith(
+                                                    slideOutHorizontally(tween(220)) { -direction * it / 6 } +
+                                                        androidx.compose.animation.fadeOut(tween(180))
+                                                )
+                                        },
+                                        label = "tab_content"
+                                    ) { tab ->
+                                    when (tab) {
                                         0 -> WorkLogScreen(
                                             data = data,
                                             onStepDate = viewModel::stepDate,
@@ -411,6 +450,7 @@ private fun PersonalWorkLogShell(
                                             onSavePieceItem = viewModel::savePieceItem,
                                             onDeletePieceItem = viewModel::deletePieceItem
                                         )
+                                    }
                                     }
                                 }
                             }

@@ -149,12 +149,14 @@ fun ProfileSettingsScreen(
                             label = "月度底薪",
                             value = formatMoney(profile.baseSalary),
                             accent = MaterialTheme.colorScheme.primary,
+                            tileColor = glass.tileBlue,
                             modifier = Modifier.weight(1f)
                         )
                         MetricMiniTile(
                             label = "标准时薪",
                             value = "${formatMoney(profile.hourlyRate)}/h",
                             accent = glass.subsidyFg,
+                            tileColor = glass.tileGreen,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -167,12 +169,14 @@ fun ProfileSettingsScreen(
                             label = "默认加班倍率",
                             value = "${String.format(Locale.US, "%.1f", profile.overtimeMultiplier)}x",
                             accent = glass.amberFg,
+                            tileColor = glass.tileYellow,
                             modifier = Modifier.weight(1f)
                         )
                         MetricMiniTile(
                             label = "月薪目标",
                             value = formatMoney(profile.monthlyGoal),
                             accent = glass.hybridFg,
+                            tileColor = glass.tileBlue,
                             modifier = Modifier.weight(1f)
                         )
                     }
