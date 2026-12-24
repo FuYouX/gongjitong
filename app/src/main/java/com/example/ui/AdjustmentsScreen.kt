@@ -267,8 +267,8 @@ fun AdjustmentsScreen(
             icon = { Icon(Icons.Filled.Add, contentDescription = "新增补贴或扣罚") },
             text = { Text("记补贴/扣罚", fontWeight = FontWeight.SemiBold) },
             shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.inverseSurface,
-            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 14.dp)

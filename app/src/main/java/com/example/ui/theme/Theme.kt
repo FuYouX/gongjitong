@@ -55,26 +55,26 @@ data class GlassPalette(
 
 private val LightGlassPalette = GlassPalette(
     isDark = false,
-    backdropTop = Color(0xFFFFF7ED),
-    backdropMid = Color(0xFFFFF7ED),
-    backdropBottom = Color(0xFFFFEDD5),
-    orbPrimary = Color(0xFFF97316).copy(alpha = 0.14f),
-    orbSecondary = Color(0xFFEC4899).copy(alpha = 0.10f),
-    orbAccent = Color(0xFFF59E0B).copy(alpha = 0.12f),
-    cardFillTop = Color.White.copy(alpha = 0.97f),
-    cardFillBottom = Color.White.copy(alpha = 0.94f),
-    dockFillTop = Color.White.copy(alpha = 0.96f),
-    dockFillBottom = Color.White.copy(alpha = 0.92f),
-    dockActivePill = Color(0xFFF97316),
+    backdropTop = Color(0xFFF8FAFC),
+    backdropMid = Color(0xFFF8FAFC),
+    backdropBottom = Color(0xFFF0F9FF),
+    orbPrimary = Color(0xFF06B6D4).copy(alpha = 0.10f),
+    orbSecondary = Color(0xFF2563EB).copy(alpha = 0.08f),
+    orbAccent = Color(0xFF38BDF8).copy(alpha = 0.10f),
+    cardFillTop = Color.White.copy(alpha = 0.98f),
+    cardFillBottom = Color.White.copy(alpha = 0.96f),
+    dockFillTop = Color(0xFFE2E8F0),
+    dockFillBottom = Color(0xFFE2E8F0),
+    dockActivePill = Color.White,
     borderHighlight = Color.White.copy(alpha = 0.95f),
-    borderMid = Color(0xFFE7DDD0).copy(alpha = 0.7f),
-    borderShadow = Color(0xFF9A3412).copy(alpha = 0.10f),
+    borderMid = Color(0xFFCBD5E1).copy(alpha = 0.6f),
+    borderShadow = Color(0xFF0284C7).copy(alpha = 0.10f),
     topSheen = Color.White.copy(alpha = 0.85f),
-    chipFill = Color(0xFFFFF7ED),
-    chipSelectedFill = Color(0xFFFFEDD5),
-    heroStart = Color(0xFFF97316),
-    heroMid = Color(0xFFF45D3A),
-    heroEnd = Color(0xFFEC4899),
+    chipFill = Color(0xFFF0F9FF),
+    chipSelectedFill = Color(0xFFE0F2FE),
+    heroStart = Color(0xFF06B6D4),
+    heroMid = Color(0xFF0284C7),
+    heroEnd = Color(0xFF2563EB),
     subsidyBg = Color(0xFF22C55E).copy(alpha = 0.16f),
     subsidyFg = SubsidyGreen,
     deductionBg = Color(0xFFEF4444).copy(alpha = 0.13f),
@@ -86,34 +86,34 @@ private val LightGlassPalette = GlassPalette(
     tileBlue = TileBlue,
     tileGreen = TileGreen,
     tileYellow = TileYellow,
-    stepperBg = Color(0xFFFFEDD5),
-    stepperFg = Color(0xFFEA580C),
-    quickChipBg = Color(0xFFFFF7ED),
-    quickChipFg = Color(0xFF9A3412)
+    stepperBg = Color(0xFFECFEFF),
+    stepperFg = Color(0xFF0369A1),
+    quickChipBg = Color(0xFFF0F9FF),
+    quickChipFg = Color(0xFF155E75)
 )
 
 private val DarkGlassPalette = GlassPalette(
     isDark = true,
-    backdropTop = Color(0xFF171210),
-    backdropMid = Color(0xFF1D1611),
-    backdropBottom = Color(0xFF171210),
-    orbPrimary = Color(0xFFF97316).copy(alpha = 0.16f),
-    orbSecondary = Color(0xFFEC4899).copy(alpha = 0.12f),
-    orbAccent = Color(0xFFF59E0B).copy(alpha = 0.10f),
-    cardFillTop = Color(0xFF2E2620).copy(alpha = 0.94f),
-    cardFillBottom = Color(0xFF241E1A).copy(alpha = 0.92f),
-    dockFillTop = Color(0xFF2E2620).copy(alpha = 0.96f),
-    dockFillBottom = Color(0xFF241E1A).copy(alpha = 0.94f),
-    dockActivePill = Color(0xFFF97316),
+    backdropTop = Color(0xFF0B1220),
+    backdropMid = Color(0xFF0D1626),
+    backdropBottom = Color(0xFF0B1220),
+    orbPrimary = Color(0xFF06B6D4).copy(alpha = 0.14f),
+    orbSecondary = Color(0xFF2563EB).copy(alpha = 0.12f),
+    orbAccent = Color(0xFF38BDF8).copy(alpha = 0.10f),
+    cardFillTop = Color(0xFF16233A).copy(alpha = 0.94f),
+    cardFillBottom = Color(0xFF111C2E).copy(alpha = 0.92f),
+    dockFillTop = Color(0xFF1E293B).copy(alpha = 0.96f),
+    dockFillBottom = Color(0xFF16233A).copy(alpha = 0.94f),
+    dockActivePill = Color(0xFF0284C7),
     borderHighlight = Color.White.copy(alpha = 0.22f),
-    borderMid = Color(0xFF57493F).copy(alpha = 0.55f),
+    borderMid = Color(0xFF475569).copy(alpha = 0.55f),
     borderShadow = Color.Black.copy(alpha = 0.35f),
     topSheen = Color.White.copy(alpha = 0.14f),
-    chipFill = Color(0xFF322A25),
-    chipSelectedFill = Color(0xFF7C2D12),
-    heroStart = Color(0xFFEA580C),
-    heroMid = Color(0xFFE04E35),
-    heroEnd = Color(0xFFDB2777),
+    chipFill = Color(0xFF1E293B),
+    chipSelectedFill = Color(0xFF075985),
+    heroStart = Color(0xFF0891B2),
+    heroMid = Color(0xFF0284C7),
+    heroEnd = Color(0xFF1D4ED8),
     subsidyBg = Color(0xFF22C55E).copy(alpha = 0.20f),
     subsidyFg = DarkSubsidyGreen,
     deductionBg = Color(0xFFEF4444).copy(alpha = 0.22f),
@@ -125,10 +125,10 @@ private val DarkGlassPalette = GlassPalette(
     tileBlue = DarkTileBlue,
     tileGreen = DarkTileGreen,
     tileYellow = DarkTileYellow,
-    stepperBg = Color(0xFF7C2D12),
-    stepperFg = Color(0xFFFDBA74),
-    quickChipBg = Color(0xFF322A25),
-    quickChipFg = Color(0xFFFDBA74)
+    stepperBg = Color(0xFF164E63),
+    stepperFg = Color(0xFFA5F3FC),
+    quickChipBg = Color(0xFF0C2D3E),
+    quickChipFg = Color(0xFF7DD3FC)
 )
 
 val LocalGlassPalette = staticCompositionLocalOf { LightGlassPalette }
@@ -143,7 +143,7 @@ private val DarkColorScheme = darkColorScheme(
     secondaryContainer = DarkSecondaryContainer,
     onSecondaryContainer = DarkOnSecondaryContainer,
     tertiary = DarkTertiary,
-    onTertiary = Color(0xFF2E1900),
+    onTertiary = Color(0xFF172554),
     tertiaryContainer = DarkTertiaryContainer,
     onTertiaryContainer = DarkOnTertiaryContainer,
     background = DarkBackground,
@@ -158,9 +158,9 @@ private val DarkColorScheme = darkColorScheme(
     onError = Color(0xFF450A0A),
     errorContainer = Color(0xFF5C1515),
     onErrorContainer = Color(0xFFFEE2E2),
-    inverseSurface = Color(0xFFF5EFE9),
-    inverseOnSurface = Color(0xFF292524),
-    inversePrimary = Color(0xFFEA580C)
+    inverseSurface = Color(0xFFE2E8F0),
+    inverseOnSurface = Color(0xFF0F172A),
+    inversePrimary = Color(0xFF0284C7)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -188,17 +188,17 @@ private val LightColorScheme = lightColorScheme(
     onError = Color.White,
     errorContainer = DeductionRedBg,
     onErrorContainer = Color(0xFF690E0E),
-    inverseSurface = Color(0xFF292524),
+    inverseSurface = Color(0xFF0F172A),
     inverseOnSurface = Color.White,
-    inversePrimary = Color(0xFFFB923C)
+    inversePrimary = Color(0xFF38BDF8)
 )
 
 val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

@@ -240,8 +240,8 @@ fun WorkLogScreen(
             icon = { Icon(Icons.Filled.Add, contentDescription = "新增记工") },
             text = { Text("记一笔", fontWeight = FontWeight.SemiBold, maxLines = 1) },
             shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.inverseSurface,
-            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 14.dp)

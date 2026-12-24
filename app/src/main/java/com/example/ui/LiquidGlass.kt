@@ -367,7 +367,7 @@ fun LiquidGlassBottomDock(
                 items.forEachIndexed { idx, item ->
                     val isSelected = selectedIndex == idx
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (isSelected) (if (glass.isDark) Color.White else Color(0xFF0369A1)) else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "dock_fg_$idx"
                     )
@@ -458,7 +458,7 @@ fun LiquidGlassNavRail(
                 label = "rail_pill_$idx"
             )
             val contentColor by animateColorAsState(
-                targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                targetValue = if (isSelected) (if (glass.isDark) Color.White else Color(0xFF0369A1)) else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                 label = "rail_fg_$idx"
             )
