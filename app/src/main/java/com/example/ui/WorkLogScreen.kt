@@ -353,11 +353,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
     val glass = LocalGlassPalette.current
     val shape = RoundedCornerShape(24.dp)
     val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.65f),
-            Color.White.copy(alpha = 0.20f),
-            Color.White.copy(alpha = 0.08f)
-        )
+        colors = listOf(glass.borderHighlight, glass.borderMid, glass.borderShadow)
     )
 
     Box(
@@ -373,7 +369,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
             .clip(shape)
             .border(1.2.dp, rimBrush, shape)
     ) {
-        Image(
+        if (!glass.heroGlass) Image(
             painter = painterResource(id = R.drawable.img_factory_hero_1795046732033),
             contentDescription = "个人工计通概览横幅",
             contentScale = ContentScale.Crop,
@@ -383,9 +379,15 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
             modifier = Modifier
                 .matchParentSize()
                 .background(
-                    Brush.linearGradient(
-                        colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
-                    )
+                    if (glass.heroGlass) {
+                        Brush.linearGradient(
+                            colors = listOf(glass.cardFillTop, glass.cardFillBottom)
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
+                        )
+                    }
                 )
         )
         Box(
@@ -413,7 +415,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                     Text(
                         text = "${report.monthKey} 本月预计实发",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.88f),
+                        color = glass.heroContentVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -421,17 +423,20 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                     AnimatedMoneyText(
                         amount = report.netPayable,
                         style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
+                        color = glass.heroContent,
+                        fontWeight = FontWeight.Bold,
+                        brush = Brush.linearGradient(
+                            colors = listOf(glass.heroAmountStart, glass.heroAmountEnd)
+                        )
                     )
                 }
                 Spacer(Modifier.width(10.dp))
                 Surface(
-                    color = Color.White.copy(alpha = 0.18f),
+                    color = glass.heroChipFill,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.border(
                         width = 0.8.dp,
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = glass.heroChipBorder,
                         shape = RoundedCornerShape(14.dp)
                     )
                 ) {
@@ -442,13 +447,13 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                         Text(
                             text = "本月已出勤",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = glass.heroContentVariant,
                             maxLines = 1
                         )
                         Text(
                             text = "${report.workDays} 天",
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                            color = Color.White,
+                            color = glass.heroContent,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false
@@ -471,7 +476,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                             "计件 ${formatMoney(report.piecePay)} · 计时 ${formatMoney(report.hourlyPay)}"
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = glass.heroContentVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -480,7 +485,7 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                     Text(
                         text = "累计 ${formatHours(report.totalHours)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                        color = Color.White,
+                        color = glass.heroContent,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -493,8 +498,8 @@ private fun PersonalHeroBanner(data: PersonalDashboardData) {
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.24f)
+                        color = glass.heroProgress,
+                        trackColor = glass.heroTrack
                     )
                 }
             }

@@ -94,6 +94,7 @@ import com.example.ui.ReportsScreen
 import com.example.ui.WorkLogScreen
 import com.example.ui.theme.GongJiTongTheme
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.ThemeMode
 import com.example.viewmodel.FactoryViewModel
 import com.example.viewmodel.PersonalDashboardData
@@ -106,12 +107,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             var themeMode by remember { mutableStateOf(ThemeMode.load(context)) }
+            var themeStyle by remember { mutableStateOf(AppThemeStyle.load(context)) }
             val systemDark = isSystemInDarkTheme()
-            val isDark = when (themeMode) {
+            val modeDark = when (themeMode) {
                 ThemeMode.SYSTEM -> systemDark
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            // DEEP_SEA is inherently dark and overrides light/dark mode
+            val isDark = themeStyle == AppThemeStyle.DEEP_SEA || modeDark
 
             DisposableEffect(isDark) {
                 val barStyle = if (isDark) {
@@ -128,14 +132,24 @@ class MainActivity : ComponentActivity() {
 
             var showSplash by remember { mutableStateOf(true) }
 
-            GongJiTongTheme(darkTheme = isDark) {
+            GongJiTongTheme(style = themeStyle, darkTheme = modeDark) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     PersonalWorkLogShell(
                         isDark = isDark,
                         onToggleDarkMode = {
-                            val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                            val next = if (modeDark) ThemeMode.LIGHT else ThemeMode.DARK
                             themeMode = next
                             ThemeMode.save(context, next)
+                        },
+                        themeStyle = themeStyle,
+                        onThemeStyleChange = { style ->
+                            themeStyle = style
+                            AppThemeStyle.save(context, style)
+                        },
+                        themeMode = themeMode,
+                        onThemeModeChange = { mode ->
+                            themeMode = mode
+                            ThemeMode.save(context, mode)
                         }
                     )
 
@@ -172,7 +186,11 @@ private val DESTINATIONS = listOf(
 @Composable
 private fun PersonalWorkLogShell(
     isDark: Boolean,
-    onToggleDarkMode: () -> Unit
+    onToggleDarkMode: () -> Unit,
+    themeStyle: AppThemeStyle,
+    onThemeStyleChange: (AppThemeStyle) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit
 ) {
     val viewModel: FactoryViewModel = viewModel(
         factory = viewModelFactory {
@@ -448,7 +466,11 @@ private fun PersonalWorkLogShell(
                                             data = data,
                                             onSaveProfile = viewModel::saveProfile,
                                             onSavePieceItem = viewModel::savePieceItem,
-                                            onDeletePieceItem = viewModel::deletePieceItem
+                                            onDeletePieceItem = viewModel::deletePieceItem,
+                                            themeStyle = themeStyle,
+                                            onThemeStyleChange = onThemeStyleChange,
+                                            themeMode = themeMode,
+                                            onThemeModeChange = onThemeModeChange
                                         )
                                     }
                                     }

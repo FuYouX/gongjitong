@@ -1,6 +1,9 @@
 package com.example.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,7 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.PersonalProfile
 import com.example.data.PieceItem
+import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.MonoFontFamily
 import com.example.viewmodel.PersonalDashboardData
 import java.util.Locale
@@ -61,7 +70,11 @@ fun ProfileSettingsScreen(
     data: PersonalDashboardData,
     onSaveProfile: (PersonalProfile) -> Unit,
     onSavePieceItem: (PieceItem) -> Unit,
-    onDeletePieceItem: (PieceItem) -> Unit
+    onDeletePieceItem: (PieceItem) -> Unit,
+    themeStyle: AppThemeStyle = AppThemeStyle.GLASS,
+    onThemeStyleChange: (AppThemeStyle) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {}
 ) {
     val glass = LocalGlassPalette.current
     var showProfileDialog by remember { mutableStateOf(false) }
@@ -182,6 +195,15 @@ fun ProfileSettingsScreen(
                     }
                 }
             }
+        }
+
+        item(key = "theme_style_card") {
+            ThemeStyleCard(
+                themeStyle = themeStyle,
+                onThemeStyleChange = onThemeStyleChange,
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange
+            )
         }
 
         item(key = "catalog_header") {
@@ -596,4 +618,142 @@ private fun EditPieceItemDialog(
             }
         }
     )
+}
+
+/** Theme style picker: 4 switchable visual themes + light/dark mode. */
+@Composable
+private fun ThemeStyleCard(
+    themeStyle: AppThemeStyle,
+    onThemeStyleChange: (AppThemeStyle) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit
+) {
+    LiquidGlassCard(
+        cornerRadius = 22.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column {
+                Text(
+                    text = "界面主题",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "切换即时生效并自动保存；深海夜蓝为深色主题，优先于深浅色模式",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            AppThemeStyle.entries.chunked(2).forEach { rowStyles ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowStyles.forEach { style ->
+                        ThemeStyleOption(
+                            style = style,
+                            selected = style == themeStyle,
+                            onClick = { onThemeStyleChange(style) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (rowStyles.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThemeMode.entries.forEach { mode ->
+                    val selected = mode == themeMode
+                    Surface(
+                        onClick = { onThemeModeChange(mode) },
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("theme_mode_${mode.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(vertical = 9.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeStyleOption(
+    style: AppThemeStyle,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val swatch = when (style) {
+        AppThemeStyle.CYAN -> listOf(Color(0xFF06B6D4), Color(0xFF0284C7), Color(0xFF2563EB))
+        AppThemeStyle.DEEP_SEA -> listOf(Color(0xFF164E63), Color(0xFF0C4A6E), Color(0xFF38BDF8))
+        AppThemeStyle.GLASS -> listOf(Color(0xFFA5F3FC), Color(0xFFBFDBFE), Color(0xFFDDD6FE))
+        AppThemeStyle.MONO -> listOf(Color(0xFFFAFAFA), Color(0xFFA3A3A3), Color(0xFF171717))
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(10.dp)
+            .testTag("theme_style_${style.name.lowercase()}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(swatch))
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = "已选主题",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(18.dp)
+                )
+            }
+        }
+        Text(
+            text = style.label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+        Text(
+            text = style.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
 }

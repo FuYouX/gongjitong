@@ -381,11 +381,7 @@ private fun PaycheckHeroCard(
     val glass = LocalGlassPalette.current
     val shape = RoundedCornerShape(24.dp)
     val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.65f),
-            Color.White.copy(alpha = 0.22f),
-            Color.White.copy(alpha = 0.08f)
-        )
+        colors = listOf(glass.borderHighlight, glass.borderMid, glass.borderShadow)
     )
 
     Box(
@@ -399,9 +395,15 @@ private fun PaycheckHeroCard(
             )
             .clip(shape)
             .background(
-                Brush.linearGradient(
-                    colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
-                )
+                if (glass.heroGlass) {
+                    Brush.linearGradient(
+                        colors = listOf(glass.cardFillTop, glass.cardFillBottom)
+                    )
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(glass.heroStart, glass.heroMid, glass.heroEnd)
+                    )
+                }
             )
             .border(1.2.dp, rimBrush, shape)
     ) {
@@ -430,29 +432,32 @@ private fun PaycheckHeroCard(
                     Text(
                         text = "$workerName · ${report.monthKey} 预计实发",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = glass.heroContentVariant
                     )
                     Spacer(Modifier.height(4.dp))
                     AnimatedMoneyText(
                         amount = report.netPayable,
                         style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
+                        color = glass.heroContent,
+                        fontWeight = FontWeight.Bold,
+                        brush = Brush.linearGradient(
+                            colors = listOf(glass.heroAmountStart, glass.heroAmountEnd)
+                        )
                     )
                 }
                 Surface(
-                    color = Color.White.copy(alpha = 0.18f),
+                    color = glass.heroChipFill,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.border(
                         width = 0.8.dp,
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = glass.heroChipBorder,
                         shape = RoundedCornerShape(10.dp)
                     )
                 ) {
                     Text(
                         text = "良品率 ${formatPercent(report.yieldRatePercent)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                        color = Color.White,
+                        color = glass.heroContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -468,12 +473,12 @@ private fun PaycheckHeroCard(
                         Text(
                             text = "月薪目标 ${formatMoney(report.monthlyGoal)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.88f)
+                            color = glass.heroContentVariant
                         )
                         Text(
                             text = "${(report.goalProgress * 100f).toInt()}%",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                            color = Color.White
+                            color = glass.heroContent
                         )
                     }
                     val animatedGoalProgress = rememberAnimatedProgress(report.goalProgress)
@@ -483,8 +488,8 @@ private fun PaycheckHeroCard(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.22f)
+                        color = glass.heroProgress,
+                        trackColor = glass.heroTrack
                     )
                 }
             }
@@ -503,16 +508,17 @@ private fun PaycheckHeroCard(
 
 @Composable
 private fun HeroStatItem(label: String, value: String) {
+    val glass = LocalGlassPalette.current
     Column {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.76f)
+            color = glass.heroContentVariant
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-            color = Color.White,
+            color = glass.heroContent,
             fontWeight = FontWeight.Bold
         )
     }

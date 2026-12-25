@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -65,7 +66,8 @@ fun AnimatedMoneyText(
     style: TextStyle = MaterialTheme.typography.titleLarge,
     color: Color = MaterialTheme.colorScheme.onSurface,
     fontWeight: FontWeight = FontWeight.Bold,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    brush: Brush? = null
 ) {
     val animated by animateFloatAsState(
         targetValue = amount.toFloat(),
@@ -74,7 +76,7 @@ fun AnimatedMoneyText(
     )
     Text(
         text = formatMoney(animated.toDouble()),
-        style = style,
+        style = if (brush != null) style.copy(brush = brush) else style,
         color = color,
         fontWeight = fontWeight,
         maxLines = 1,

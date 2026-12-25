@@ -151,7 +151,7 @@ fun LiquidGlassSplashOverlay(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.32f),
                                     Color(0xFF06B6D4).copy(alpha = 0.38f),
-                                    Color(0xFF1D4ED8).copy(alpha = 0.52f)
+                                    Color(0xFF8B5CF6).copy(alpha = 0.45f)
                                 )
                             )
                         )
