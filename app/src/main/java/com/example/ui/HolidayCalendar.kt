@@ -98,28 +98,38 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Holiday Calendar 日历：主题玻璃卡 + 顶部「活场景窗」（丝带光 / 圣诞雪 / 跨年烟花 / 春节灯笼），
+ * Holiday Calendar 日历：主题玻璃卡 + 顶部「活场景窗」（丝带光 / 圣诞雪 / 烟花 / 灯笼 / 清明雨 / 麦穗 / 端午浪 / 中秋月），
  * 选中日期发光胶囊滑移，整卡色调随节假日变化。接真实记工数据（DayQuickInfo）。
  * 设计参考 uberdesigner holiday-calendar 提示词，Compose Canvas 手绘，无新依赖。
  *
  * 主题适配逻辑（四主题一致）：卡片/舞台/文字/网格/详情全部走 GlassPalette + ColorScheme；
  * 顶部场景窗用该主题的 Hero 气质做底（青蓝=青蓝渐变、深海=深海渐变、玻璃=浅/深蓝紫玻璃、
- * 黑白=黑 Hero），保证雪/烟花在任何主题下都可见，节假日再叠对应色调辉光。
+ * 黑白=黑 Hero），保证各节日动效在任何主题下都可见，节假日再叠对应色调辉光。
  */
 
-private enum class HolidayScene { AMBIENT, SNOW, FIREWORKS, LANTERN }
+private enum class HolidayScene { AMBIENT, SNOW, FIREWORKS, LANTERN, RAIN, WHEAT, WAVE, MOON }
 
 private data class HolidayInfo(
     val name: String,
     val scene: HolidayScene,
     val tint: Color,
-    val dot: Color
+    val dot: Color,
+    /** 浅色主题圆点（加深版保证可见）；null 时用 dot */
+    val dotLight: Color? = null,
+    /** 同场景变体：FIREWORKS 1=国庆红金，LANTERN 1=除夕金火花 */
+    val variant: Int = 0
 )
 
 private val AmbientTint = Color(70, 200, 215)
 private val SnowTint = Color(140, 185, 255)
 private val FireworkTint = Color(255, 176, 72)
 private val LanternTint = Color(255, 84, 44)
+private val EveTint = Color(255, 138, 61)
+private val QingmingTint = Color(127, 176, 105)
+private val LaborTint = Color(233, 196, 106)
+private val DragonBoatTint = Color(42, 157, 143)
+private val MidAutumnTint = Color(242, 204, 143)
+private val NationalTint = Color(230, 57, 70)
 
 /** 日历全部颜色：由当前主题调色板 + ColorScheme 派生，四主题 × 浅/深共用一套结构 */
 private data class CalColors(
@@ -241,27 +251,57 @@ private fun calColors(palette: GlassPalette, scheme: androidx.compose.material3.
 
 /** 节假日圆点：浅色主题用加深版保证可见 */
 private fun holidayDotColor(info: HolidayInfo, isDark: Boolean): Color =
-    if (isDark) info.dot else when (info.scene) {
+    if (isDark) info.dot else info.dotLight ?: when (info.scene) {
         HolidayScene.SNOW -> Color(0xFF4A90D9)
         HolidayScene.FIREWORKS -> Color(0xFFE8930C)
         HolidayScene.LANTERN -> Color(0xFFE64A24)
-        HolidayScene.AMBIENT -> info.dot
+        else -> info.dot
     }
 
-/** 春节（农历正月初一）日期映射，够用到 2028 年 */
-private val SpringFestivalDates = setOf(
-    Triple(2026, 2, 17),
-    Triple(2027, 2, 6),
-    Triple(2028, 1, 26)
-)
+/** 农历/节气节日日期映射（除夕/春节/清明/端午/中秋），硬编码到 2028 年，需在 2029 年前扩展 */
+private val EveDates = setOf(Triple(2026, 2, 16), Triple(2027, 2, 5), Triple(2028, 1, 25))
+private val SpringFestivalDates = setOf(Triple(2026, 2, 17), Triple(2027, 2, 6), Triple(2028, 1, 26))
+private val QingmingDates = setOf(Triple(2026, 4, 5), Triple(2027, 4, 5), Triple(2028, 4, 4))
+private val DragonBoatDates = setOf(Triple(2026, 6, 19), Triple(2027, 6, 9), Triple(2028, 5, 28))
+private val MidAutumnDates = setOf(Triple(2026, 9, 25), Triple(2027, 9, 15), Triple(2028, 10, 3))
 
-private fun holidayInfo(year: Int, month: Int, day: Int): HolidayInfo? = when {
-    month == 12 && day == 25 -> HolidayInfo("圣诞节", HolidayScene.SNOW, SnowTint, Color(0xFF9CC4FF))
-    month == 12 && day == 31 -> HolidayInfo("跨年夜", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060))
-    month == 1 && day == 1 -> HolidayInfo("元旦", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060))
-    Triple(year, month, day) in SpringFestivalDates ->
-        HolidayInfo("春节", HolidayScene.LANTERN, LanternTint, Color(0xFFFF6A45))
-    else -> null
+private fun holidayInfo(year: Int, month: Int, day: Int): HolidayInfo? {
+    val date = Triple(year, month, day)
+    // 优先级：具体日期节日（农历/节气）优先于固定日期，撞节只显示一个
+    return when {
+        date in EveDates -> HolidayInfo(
+            "除夕", HolidayScene.LANTERN, EveTint, Color(0xFFFFB347), Color(0xFFE67E00), variant = 1
+        )
+        date in SpringFestivalDates -> HolidayInfo(
+            "春节", HolidayScene.LANTERN, LanternTint, Color(0xFFFF6A45), Color(0xFFE64A24)
+        )
+        date in QingmingDates -> HolidayInfo(
+            "清明节", HolidayScene.RAIN, QingmingTint, Color(0xFF95D5B2), Color(0xFF40916C)
+        )
+        date in DragonBoatDates -> HolidayInfo(
+            "端午节", HolidayScene.WAVE, DragonBoatTint, Color(0xFF57CC99), Color(0xFF1B7A6E)
+        )
+        date in MidAutumnDates -> HolidayInfo(
+            "中秋节", HolidayScene.MOON, MidAutumnTint, Color(0xFFFFE5A0), Color(0xFFD9A441)
+        )
+        month == 1 && day == 1 -> HolidayInfo(
+            "元旦", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060), Color(0xFFE8930C)
+        )
+        month == 5 && day == 1 -> HolidayInfo(
+            "劳动节", HolidayScene.WHEAT, LaborTint, Color(0xFFF4D35E), Color(0xFFD9A404)
+        )
+        month == 10 && day == 1 -> HolidayInfo(
+            "国庆节", HolidayScene.FIREWORKS, NationalTint, Color(0xFFFF5A5F), Color(0xFFD62828),
+            variant = 1
+        )
+        month == 12 && day == 25 -> HolidayInfo(
+            "圣诞节", HolidayScene.SNOW, SnowTint, Color(0xFF9CC4FF), Color(0xFF4A90D9)
+        )
+        month == 12 && day == 31 -> HolidayInfo(
+            "跨年夜", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060), Color(0xFFE8930C)
+        )
+        else -> null
+    }
 }
 
 private val MonthAbbr = listOf(
@@ -308,6 +348,23 @@ private val LanternPhase = FloatArray(11) { rnd(it + 63) }
 private val EmberPhase = FloatArray(24) { rnd(it + 330) }
 private val EmberSpeed = FloatArray(24) { rnd(it + 300) }
 private val EmberX = FloatArray(24) { rnd(it + 360) }
+private val RainX = FloatArray(48) { rnd(it + 410) }
+private val RainY = FloatArray(48) { rnd(it + 470) }
+private val RainSpeed = FloatArray(48) { rnd(it + 530) }
+private val PetalX = FloatArray(18) { rnd(it + 590) }
+private val PetalY = FloatArray(18) { rnd(it + 620) }
+private val PetalPhase = FloatArray(18) { rnd(it + 650) }
+private val GoldX = FloatArray(26) { rnd(it + 690) }
+private val GoldPhase = FloatArray(26) { rnd(it + 720) }
+private val GoldSpeed = FloatArray(26) { rnd(it + 750) }
+private val BubbleX = FloatArray(22) { rnd(it + 790) }
+private val BubblePhase = FloatArray(22) { rnd(it + 820) }
+private val OsmanthusX = FloatArray(26) { rnd(it + 860) }
+private val OsmanthusY = FloatArray(26) { rnd(it + 890) }
+private val OsmanthusPhase = FloatArray(26) { rnd(it + 920) }
+private val StarX = FloatArray(14) { rnd(it + 960) }
+private val StarY = FloatArray(14) { rnd(it + 990) }
+private val StarPhase = FloatArray(14) { rnd(it + 1020) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
@@ -356,6 +413,37 @@ fun HolidayCalendarSheet(
         targetValue = if (scene == HolidayScene.LANTERN) 1f else 0f,
         animationSpec = tween(600),
         label = "lanternAlpha"
+    )
+    val rainAlpha by animateFloatAsState(
+        targetValue = if (scene == HolidayScene.RAIN) 1f else 0f,
+        animationSpec = tween(600),
+        label = "rainAlpha"
+    )
+    val wheatAlpha by animateFloatAsState(
+        targetValue = if (scene == HolidayScene.WHEAT) 1f else 0f,
+        animationSpec = tween(600),
+        label = "wheatAlpha"
+    )
+    val waveAlpha by animateFloatAsState(
+        targetValue = if (scene == HolidayScene.WAVE) 1f else 0f,
+        animationSpec = tween(600),
+        label = "waveAlpha"
+    )
+    val moonAlpha by animateFloatAsState(
+        targetValue = if (scene == HolidayScene.MOON) 1f else 0f,
+        animationSpec = tween(600),
+        label = "moonAlpha"
+    )
+    // 变体交叉淡入：国庆红金烟花 / 除夕金火花
+    val nationalAlpha by animateFloatAsState(
+        targetValue = if (focusedHoliday?.variant == 1 && scene == HolidayScene.FIREWORKS) 1f else 0f,
+        animationSpec = tween(600),
+        label = "nationalAlpha"
+    )
+    val eveAlpha by animateFloatAsState(
+        targetValue = if (focusedHoliday?.variant == 1 && scene == HolidayScene.LANTERN) 1f else 0f,
+        animationSpec = tween(600),
+        label = "eveAlpha"
     )
 
     // 帧时钟：只在 Canvas 绘制阶段读取，避免整页重组；离开页面自动停止
@@ -435,6 +523,12 @@ fun HolidayCalendarSheet(
                             snowAlpha = snowAlpha,
                             fireworkAlpha = fireworkAlpha,
                             lanternAlpha = lanternAlpha,
+                            rainAlpha = rainAlpha,
+                            wheatAlpha = wheatAlpha,
+                            waveAlpha = waveAlpha,
+                            moonAlpha = moonAlpha,
+                            nationalAlpha = nationalAlpha,
+                            eveAlpha = eveAlpha,
                             timeProvider = { timeSec.floatValue },
                             modifier = Modifier.align(Alignment.TopCenter)
                         )
@@ -716,6 +810,12 @@ fun HolidayMonthPickerSheet(
                             snowAlpha = 0f,
                             fireworkAlpha = 0f,
                             lanternAlpha = 0f,
+                            rainAlpha = 0f,
+                            wheatAlpha = 0f,
+                            waveAlpha = 0f,
+                            moonAlpha = 0f,
+                            nationalAlpha = 0f,
+                            eveAlpha = 0f,
                             timeProvider = { timeSec.floatValue },
                             modifier = Modifier.align(Alignment.TopCenter)
                         )
@@ -971,7 +1071,7 @@ fun HolidayMonthPickerSheet(
     }
 }
 
-/** 顶部活场景窗（日历与月份选择器共用）：主题 Hero 气质底 + 丝带/雪/烟花/灯笼 */
+/** 顶部活场景窗（日历与月份选择器共用）：主题 Hero 气质底 + 丝带/各节日动效 */
 @Composable
 private fun SceneWindow(
     colors: CalColors,
@@ -980,6 +1080,12 @@ private fun SceneWindow(
     snowAlpha: Float,
     fireworkAlpha: Float,
     lanternAlpha: Float,
+    rainAlpha: Float,
+    wheatAlpha: Float,
+    waveAlpha: Float,
+    moonAlpha: Float,
+    nationalAlpha: Float,
+    eveAlpha: Float,
     timeProvider: () -> Float,
     modifier: Modifier = Modifier
 ) {
@@ -1022,13 +1128,19 @@ private fun SceneWindow(
                 }
             )
             val t = timeProvider()
-            val effect = maxOf(snowAlpha, fireworkAlpha, lanternAlpha)
+            val effect = maxOf(
+                snowAlpha, fireworkAlpha, lanternAlpha, rainAlpha, wheatAlpha, waveAlpha, moonAlpha
+            )
             drawAmbientRibbons(t, 1f - 0.9f * effect, colors)
             if (snowAlpha > 0.01f) {
                 drawSnow(t, snowAlpha, count = 64, overlay = false, colors = colors)
             }
-            if (fireworkAlpha > 0.01f) drawFireworks(t, fireworkAlpha, colors)
-            if (lanternAlpha > 0.01f) drawLanterns(t, lanternAlpha, colors)
+            if (fireworkAlpha > 0.01f) drawFireworks(t, fireworkAlpha, colors, nationalAlpha)
+            if (lanternAlpha > 0.01f) drawLanterns(t, lanternAlpha, colors, eveAlpha)
+            if (rainAlpha > 0.01f) drawQingmingRain(t, rainAlpha, colors)
+            if (wheatAlpha > 0.01f) drawWheat(t, wheatAlpha, colors)
+            if (waveAlpha > 0.01f) drawDragonWave(t, waveAlpha, colors)
+            if (moonAlpha > 0.01f) drawMoon(t, moonAlpha, colors)
         }
         drawRoundRect(
             color = tint.copy(alpha = colors.edgeAlpha),
@@ -1675,17 +1787,35 @@ private fun DrawScope.drawSnow(t: Float, alpha: Float, count: Int, overlay: Bool
     }
 }
 
-private fun DrawScope.drawFireworks(t: Float, alpha: Float, colors: CalColors) {
+private fun DrawScope.drawFireworks(t: Float, alpha: Float, colors: CalColors, nationalAlpha: Float = 0f) {
     if (alpha < 0.01f) return
     val w = size.width
     val h = size.height
-    val palette = listOf(
+    val festive = listOf(
         Color(255, 196, 92), Color(255, 110, 150), Color(110, 220, 255),
         Color(255, 244, 220), Color(190, 150, 255), Color(255, 150, 70)
     )
+    val national = listOf(
+        Color(255, 72, 72), Color(255, 196, 64), Color(255, 244, 220),
+        Color(230, 40, 50), Color(255, 170, 60), Color(255, 110, 90)
+    )
+    val palette = festive.mapIndexed { i, c -> lerpColor(c, national[i], nationalAlpha) }
     val burstX = listOf(0.72f, 0.30f, 0.52f, 0.14f, 0.86f, 0.42f)
     val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
     glow(Offset(w * 0.5f, h * 0.92f), w * 0.6f, Color(60, 40, 120), 0.25f * alpha, blend)
+    // 国庆五角星光点（随 nationalAlpha 淡入，浅色场景窗用深红金保证可见）
+    if (nationalAlpha > 0.01f) {
+        val starColor = if (colors.scenePlusBlend) Color(255, 214, 110) else Color(0xFFD62828)
+        for (i in 0 until 14) {
+            val tw = 0.45f + 0.55f * (0.5f + 0.5f * sin(t * 2.6f + StarPhase[i] * 6.28f))
+            drawStar(
+                center = Offset(StarX[i] * w, (0.08f + StarY[i] * 0.55f) * h),
+                radius = 3.2f + StarPhase[i] * 3.4f,
+                color = starColor.copy(alpha = clamp01(alpha * nationalAlpha * tw)),
+                blendMode = blend
+            )
+        }
+    }
     val cycle = 3.6f
     for (k in 0 until 6) {
         val age = (t - k * 0.55f).mod(cycle)
@@ -1747,7 +1877,7 @@ private fun DrawScope.drawFireworks(t: Float, alpha: Float, colors: CalColors) {
     }
 }
 
-private fun DrawScope.drawLanterns(t: Float, alpha: Float, colors: CalColors) {
+private fun DrawScope.drawLanterns(t: Float, alpha: Float, colors: CalColors, eveAlpha: Float = 0f) {
     if (alpha < 0.01f) return
     val w = size.width
     val h = size.height
@@ -1792,6 +1922,21 @@ private fun DrawScope.drawLanterns(t: Float, alpha: Float, colors: CalColors) {
             cap = StrokeCap.Round
         )
     }
+    // 除夕金色火花点缀（与春节区分）
+    if (eveAlpha > 0.01f) {
+        for (i in 0 until 14) {
+            val tw = 0.4f + 0.6f * (0.5f + 0.5f * sin(t * 3.4f + StarPhase[i] * 6.28f))
+            val cx = StarX[i] * w
+            val cy = (0.10f + StarY[i] * 0.70f) * h + sin(t * 0.9f + i) * 4f
+            glow(Offset(cx, cy), 9f, Color(255, 196, 92), 0.5f * alpha * eveAlpha * tw, blend)
+            drawCircle(
+                color = Color(255, 226, 150).copy(alpha = clamp01(alpha * eveAlpha * tw)),
+                radius = 1.5f,
+                center = Offset(cx, cy),
+                blendMode = blend
+            )
+        }
+    }
     // 上升余烬
     for (i in 0 until 16) {
         val ph = (t * (0.10f + EmberSpeed[i] * 0.12f) + EmberPhase[i]) % 1f
@@ -1800,6 +1945,248 @@ private fun DrawScope.drawLanterns(t: Float, alpha: Float, colors: CalColors) {
         drawCircle(
             color = Color(255, 200, 120).copy(alpha = clamp01(sin(PI.toFloat() * ph) * 0.7f * alpha)),
             radius = 1.2f,
+            center = Offset(x, y),
+            blendMode = blend
+        )
+    }
+}
+
+/** 五角星光点 */
+private fun DrawScope.drawStar(center: Offset, radius: Float, color: Color, blendMode: BlendMode) {
+    if (color.alpha < 0.01f) return
+    val path = Path()
+    for (i in 0 until 10) {
+        val r = if (i % 2 == 0) radius else radius * 0.45f
+        val a = -PI.toFloat() / 2f + i * PI.toFloat() / 5f
+        val x = center.x + cos(a) * r
+        val y = center.y + sin(a) * r
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    drawPath(path = path, color = color, blendMode = blendMode)
+}
+
+/** 清明：细雨丝 + 飘落花瓣，克制淡绿/粉；浅色场景窗用加深色 */
+private fun DrawScope.drawQingmingRain(t: Float, alpha: Float, colors: CalColors) {
+    if (alpha < 0.01f) return
+    val w = size.width
+    val h = size.height
+    val light = !colors.scenePlusBlend
+    val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
+    glow(
+        Offset(w * 0.72f, h * 0.10f), w * 0.5f,
+        if (light) Color(0xFF95D5B2) else Color(120, 200, 150), 0.22f * alpha, blend
+    )
+    val rainColor = if (light) Color(0xFF4A90D9) else Color(190, 225, 255)
+    for (i in 0 until 48) {
+        val speed = h * (0.55f + RainSpeed[i] * 0.5f)
+        val y = ((RainY[i] * h + t * speed) % (h + 24f)) - 12f
+        val x = RainX[i] * w + y * 0.10f
+        drawLine(
+            color = rainColor.copy(alpha = clamp01((0.20f + RainSpeed[i] * 0.30f) * alpha)),
+            start = Offset(x, y),
+            end = Offset(x - 3.5f, y + 13f + RainSpeed[i] * 8f),
+            strokeWidth = 1.1f,
+            cap = StrokeCap.Round,
+            blendMode = blend
+        )
+    }
+    for (i in 0 until 18) {
+        val fall = h * (0.10f + PetalPhase[i] * 0.08f)
+        val y = ((PetalY[i] * h + t * fall) % (h + 20f)) - 10f
+        val x = PetalX[i] * w + sin(t * 1.1f + PetalPhase[i] * 6.28f) * 14f
+        val petal = when {
+            light && i % 3 == 0 -> Color(0xFF40916C)
+            light -> Color(0xFFE88CA0)
+            i % 3 == 0 -> Color(170, 230, 190)
+            else -> Color(255, 190, 205)
+        }
+        drawOval(
+            color = petal.copy(alpha = clamp01(0.55f * alpha)),
+            topLeft = Offset(x - 3.2f, y - 2f),
+            size = Size(6.4f, 4f),
+            blendMode = blend
+        )
+    }
+}
+
+/** 劳动节：底部金色麦穗摇曳 + 光点上升 */
+private fun DrawScope.drawWheat(t: Float, alpha: Float, colors: CalColors) {
+    if (alpha < 0.01f) return
+    val w = size.width
+    val h = size.height
+    val light = !colors.scenePlusBlend
+    val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
+    glow(
+        Offset(w * 0.70f, h * 0.92f), w * 0.55f,
+        if (light) Color(0xFFF4D35E) else Color(255, 190, 70), 0.26f * alpha, blend
+    )
+    val stalk = if (light) Color(0xFFB7791F) else Color(255, 205, 100)
+    val grain = if (light) Color(0xFFD9A404) else Color(255, 224, 140)
+    for (k in 0 until 9) {
+        val bx = w * (0.52f + k * 0.058f)
+        val stalkH = h * (0.42f + (k % 3) * 0.07f)
+        val sway = sin(t * 1.3f + k * 0.9f) * 5f
+        val topX = bx + sway
+        val topY = h - stalkH
+        val path = Path().apply {
+            moveTo(bx, h + 4f)
+            quadraticBezierTo(bx + sway * 0.3f, h - stalkH * 0.55f, topX, topY)
+        }
+        drawPath(
+            path = path,
+            color = stalk.copy(alpha = clamp01(0.75f * alpha)),
+            style = Stroke(width = 1.6f, cap = StrokeCap.Round),
+            blendMode = blend
+        )
+        // 穗粒：沿穗头两侧交错短线
+        for (gIdx in 0 until 6) {
+            val u = gIdx / 6f
+            val gx = topX + sway * u * 0.4f
+            val gy = topY + u * stalkH * 0.30f
+            val len = 7f * (1f - u * 0.45f)
+            drawLine(
+                color = grain.copy(alpha = clamp01(0.85f * alpha)),
+                start = Offset(gx, gy),
+                end = Offset(gx - len, gy - len * 0.75f),
+                strokeWidth = 2f, cap = StrokeCap.Round, blendMode = blend
+            )
+            drawLine(
+                color = grain.copy(alpha = clamp01(0.85f * alpha)),
+                start = Offset(gx, gy),
+                end = Offset(gx + len, gy - len * 0.75f),
+                strokeWidth = 2f, cap = StrokeCap.Round, blendMode = blend
+            )
+        }
+    }
+    for (i in 0 until 26) {
+        val ph = (t * (0.08f + GoldSpeed[i] * 0.10f) + GoldPhase[i]) % 1f
+        val x = GoldX[i] * w + sin(t * 1.4f + i) * 6f
+        val y = h - ph * h * 0.92f
+        drawCircle(
+            color = grain.copy(alpha = clamp01(sin(PI.toFloat() * ph) * 0.8f * alpha)),
+            radius = 1.4f,
+            center = Offset(x, y),
+            blendMode = blend
+        )
+    }
+}
+
+/** 端午：层叠水波纹 + 粽叶绿光点 + 小龙舟剪影 */
+private fun DrawScope.drawDragonWave(t: Float, alpha: Float, colors: CalColors) {
+    if (alpha < 0.01f) return
+    val w = size.width
+    val h = size.height
+    val light = !colors.scenePlusBlend
+    val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
+    glow(
+        Offset(w * 0.74f, h * 0.88f), w * 0.55f,
+        if (light) Color(0xFF57CC99) else Color(45, 200, 170), 0.24f * alpha, blend
+    )
+    val waveColors = if (light) {
+        listOf(Color(0xFF1B7A6E), Color(0xFF2A9D8F), Color(0xFF40916C), Color(0xFF57CC99))
+    } else {
+        listOf(Color(90, 230, 200), Color(60, 210, 190), Color(140, 240, 190), Color(200, 255, 225))
+    }
+    for (row in 0 until 4) {
+        val baseY = h * (0.66f + row * 0.10f)
+        val amp = 3.5f + row * 1.2f
+        val path = Path()
+        val steps = 24
+        for (s in 0..steps) {
+            val xn = s / steps.toFloat()
+            val x = xn * w
+            val y = baseY + sin(xn * 12.6f + t * (1.6f + row * 0.35f) + row * 1.4f) * amp
+            if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = waveColors[row].copy(alpha = clamp01((0.34f + row * 0.14f) * alpha)),
+            style = Stroke(width = 1.8f, cap = StrokeCap.Round),
+            blendMode = blend
+        )
+    }
+    // 小龙舟：船身弧线 + 帆，右侧随波起伏
+    val boatX = w * 0.76f + sin(t * 0.7f) * w * 0.03f
+    val boatY = h * 0.70f + sin(t * 1.9f) * 3f
+    val hull = if (light) Color(0xFF14532D) else Color(190, 255, 220)
+    val hullPath = Path().apply {
+        moveTo(boatX - 34f, boatY)
+        quadraticBezierTo(boatX, boatY + 16f, boatX + 34f, boatY)
+        lineTo(boatX + 26f, boatY - 5f)
+        quadraticBezierTo(boatX, boatY + 6f, boatX - 26f, boatY - 5f)
+        close()
+    }
+    drawPath(hullPath, hull.copy(alpha = clamp01(0.85f * alpha)), blendMode = blend)
+    val sailPath = Path().apply {
+        moveTo(boatX, boatY - 4f)
+        lineTo(boatX, boatY - 34f)
+        quadraticBezierTo(boatX + 20f, boatY - 20f, boatX + 2f, boatY - 5f)
+        close()
+    }
+    drawPath(
+        sailPath,
+        (if (light) Color(0xFF2A9D8F) else Color(150, 245, 215)).copy(alpha = clamp01(0.8f * alpha)),
+        blendMode = blend
+    )
+    drawCircle(
+        color = (if (light) Color(0xFFD62828) else Color(255, 120, 110))
+            .copy(alpha = clamp01(0.9f * alpha)),
+        radius = 3.4f,
+        center = Offset(boatX + 33f, boatY - 6f),
+        blendMode = blend
+    )
+    for (i in 0 until 22) {
+        val ph = (t * (0.07f + BubblePhase[i] * 0.08f) + BubblePhase[i]) % 1f
+        val x = BubbleX[i] * w + sin(t * 1.2f + i * 1.3f) * 5f
+        val y = h * 0.98f - ph * h * 0.55f
+        drawCircle(
+            color = waveColors[i % waveColors.size]
+                .copy(alpha = clamp01(sin(PI.toFloat() * ph) * 0.65f * alpha)),
+            radius = 1.3f,
+            center = Offset(x, y),
+            blendMode = blend
+        )
+    }
+}
+
+/** 中秋：右上大月亮光晕 + 桂花金点飘落 */
+private fun DrawScope.drawMoon(t: Float, alpha: Float, colors: CalColors) {
+    if (alpha < 0.01f) return
+    val w = size.width
+    val h = size.height
+    val light = !colors.scenePlusBlend
+    val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
+    val moonCenter = Offset(w * 0.80f, h * 0.34f)
+    val moonR = h * 0.27f
+    val breathe = 0.9f + 0.1f * sin(t * 0.8f)
+    glow(
+        moonCenter, moonR * 3.4f * breathe,
+        if (light) Color(0xFFF2CC8F) else Color(255, 214, 140), 0.42f * alpha, blend
+    )
+    drawCircle(
+        color = (if (light) Color(0xFFF6C453) else Color(255, 238, 200))
+            .copy(alpha = clamp01(0.96f * alpha)),
+        radius = moonR,
+        center = moonCenter
+    )
+    // 月面暗纹
+    val crater = if (light) Color(0xFFD9A441) else Color(242, 204, 143)
+    drawCircle(crater.copy(alpha = clamp01(0.35f * alpha)), moonR * 0.20f,
+        Offset(moonCenter.x - moonR * 0.34f, moonCenter.y - moonR * 0.18f))
+    drawCircle(crater.copy(alpha = clamp01(0.28f * alpha)), moonR * 0.14f,
+        Offset(moonCenter.x + moonR * 0.28f, moonCenter.y + moonR * 0.30f))
+    drawCircle(crater.copy(alpha = clamp01(0.24f * alpha)), moonR * 0.10f,
+        Offset(moonCenter.x + moonR * 0.08f, moonCenter.y - moonR * 0.44f))
+    val gold = if (light) Color(0xFFD9A404) else Color(255, 220, 140)
+    for (i in 0 until 26) {
+        val fall = h * (0.08f + OsmanthusPhase[i] * 0.07f)
+        val y = ((OsmanthusY[i] * h + t * fall) % (h + 16f)) - 8f
+        val x = OsmanthusX[i] * w + sin(t * 1.3f + OsmanthusPhase[i] * 6.28f) * 11f
+        val tw = 0.55f + 0.45f * sin(t * 2.2f + i * 1.7f)
+        drawCircle(
+            color = gold.copy(alpha = clamp01(0.75f * alpha * tw)),
+            radius = 1.5f,
             center = Offset(x, y),
             blendMode = blend
         )
