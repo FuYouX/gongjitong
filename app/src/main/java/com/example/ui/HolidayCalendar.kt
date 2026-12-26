@@ -74,8 +74,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -383,6 +386,7 @@ fun HolidayCalendarSheet(
     var displayMonth by remember { mutableIntStateOf(initMonth) } // 1-based
     var monthDirection by remember { mutableIntStateOf(1) }
     var focusedDate by remember { mutableStateOf(initialDate) }
+    var showMonthPicker by remember { mutableStateOf(false) }
 
     val (focusYear, focusMonth, focusDay) = parseDate(focusedDate)
     val focusedInDisplay = focusYear == displayYear && focusMonth == displayMonth
@@ -588,7 +592,7 @@ fun HolidayCalendarSheet(
 
                             Spacer(Modifier.height(24.dp))
 
-                            // 标签：等宽小字 + 大标题，模糊过渡
+                            // 标签：等宽小字 + 大标题；点月份/年份字样打开月份年份选择器（小字下划线提示，无框）
                             val labelSmall: String
                             val labelTitle: String
                             when {
@@ -605,7 +609,23 @@ fun HolidayCalendarSheet(
                                     labelTitle = "${displayMonth}月"
                                 }
                             }
-                            CalendarLabel(small = labelSmall, title = labelTitle, colors = colors)
+                            Box(
+                                modifier = Modifier
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button
+                                    ) { showMonthPicker = true }
+                                    .semantics { contentDescription = "选择月份年份" }
+                                    .testTag("calendar_month_year_entry")
+                            ) {
+                                CalendarLabel(
+                                    small = labelSmall,
+                                    title = labelTitle,
+                                    colors = colors,
+                                    underlineSmall = true
+                                )
+                            }
 
                             Spacer(Modifier.height(20.dp + sceneExtra))
 
@@ -726,6 +746,24 @@ fun HolidayCalendarSheet(
                 Text(confirmButtonLabel, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+
+    // 月份年份选择器：嵌套 sheet 叠在日历之上，选完只关选择器、日历保留
+    if (showMonthPicker) {
+        HolidayMonthPickerSheet(
+            selectedMonthKey = String.format(Locale.US, "%04d-%02d", displayYear, displayMonth),
+            onDismiss = { showMonthPicker = false },
+            onMonthConfirmed = { monthKey ->
+                val parts = monthKey.split("-")
+                val y = parts.getOrNull(0)?.toIntOrNull() ?: displayYear
+                val m = (parts.getOrNull(1)?.toIntOrNull() ?: displayMonth).coerceIn(1, 12)
+                // 保持原选中日期号，该月没有则取月末（如 1月31日选2月 -> 2月28/29日）
+                val maxDay = Calendar.getInstance().apply { set(y, m - 1, 1) }
+                    .getActualMaximum(Calendar.DAY_OF_MONTH)
+                pickDate(y, m, min(focusDay, maxDay))
+                showMonthPicker = false
+            }
+        )
     }
 }
 
@@ -1186,7 +1224,12 @@ private fun GlassNavButton(
 }
 
 @Composable
-private fun CalendarLabel(small: String, title: String, colors: CalColors) {
+private fun CalendarLabel(
+    small: String,
+    title: String,
+    colors: CalColors,
+    underlineSmall: Boolean = false
+) {
     val anim = remember { Animatable(1f) }
     LaunchedEffect(small, title) {
         anim.snapTo(0f)
@@ -1207,6 +1250,7 @@ private fun CalendarLabel(small: String, title: String, colors: CalColors) {
             lineHeight = 15.sp,
             letterSpacing = 1.sp,
             color = colors.sceneContent.copy(alpha = 0.65f),
+            textDecoration = if (underlineSmall) TextDecoration.Underline else null,
             maxLines = 1
         )
         Spacer(Modifier.height(4.dp))
