@@ -1,6 +1,5 @@
 package com.example.ui
 
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateColorAsState
@@ -54,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -297,6 +295,18 @@ private fun rnd(n: Int): Float {
 
 private fun clamp01(v: Float): Float = max(0f, min(1f, v))
 
+// 粒子参数预计算：避免每帧对每个粒子重算种子随机（sin），帧内只做乘加
+private class SnowFlake(val depth: Float, val x0: Float, val y0: Float, val sway: Float)
+private val SnowFlakes = List(90) { i -> SnowFlake(rnd(i + 130), rnd(i), rnd(i + 50), rnd(i + 170)) }
+private val SparkAngleJitter = FloatArray(6 * 36) { rnd((it / 36) * 31 + it % 36) }
+private val SparkSpeed = FloatArray(6 * 36) { rnd((it / 36) * 53 + it % 36) }
+private val LanternOrder = (0 until 11).sortedBy { rnd(it + 23) }
+private val LanternDepth = FloatArray(11) { rnd(it + 23) }
+private val LanternPhase = FloatArray(11) { rnd(it + 63) }
+private val EmberPhase = FloatArray(24) { rnd(it + 330) }
+private val EmberSpeed = FloatArray(24) { rnd(it + 300) }
+private val EmberX = FloatArray(24) { rnd(it + 360) }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
 fun HolidayCalendarSheet(
@@ -321,6 +331,9 @@ fun HolidayCalendarSheet(
     val scene = focusedHoliday?.scene ?: HolidayScene.AMBIENT
     val focusedStats = dailyQuickStats[focusedDate]
     val colors = rememberCalColors()
+    // 系统字体放大时场景窗同步加高，避免大标题被窗底裁掉
+    val fontScale = LocalDensity.current.fontScale
+    val sceneExtra = ((fontScale - 1f).coerceAtLeast(0f) * 110f).dp
 
     val tint by animateColorAsState(
         targetValue = focusedHoliday?.tint ?: colors.ambientTint,
@@ -396,8 +409,9 @@ fun HolidayCalendarSheet(
                         )
                     )
             ) {
+                // 舞台辉光静态绘制（只随 tint 变化重绘），不跟帧时钟走，避免全屏大渐变每帧重绘
                 Canvas(modifier = Modifier.matchParentSize()) {
-                    drawStageGlow(timeSec.floatValue, tint, colors.stageGlowAlpha)
+                    drawStageGlow(tint, colors.stageGlowAlpha)
                 }
 
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -416,10 +430,10 @@ fun HolidayCalendarSheet(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(158.dp)
+                                .height(158.dp + sceneExtra)
                         ) {
                             val inset = 10.dp.toPx()
-                            val winH = 138.dp.toPx()
+                            val winH = (138.dp + sceneExtra).toPx()
                             val radius = 24.dp.toPx()
                             val windowPath = Path().apply {
                                 addRoundRect(
@@ -455,7 +469,7 @@ fun HolidayCalendarSheet(
                                 val effect = maxOf(snowAlpha, fireworkAlpha, lanternAlpha)
                                 drawAmbientRibbons(t, 1f - 0.9f * effect, colors)
                                 if (snowAlpha > 0.01f) {
-                                    drawSnow(t, snowAlpha, count = 90, overlay = false, colors = colors)
+                                    drawSnow(t, snowAlpha, count = 64, overlay = false, colors = colors)
                                 }
                                 if (fireworkAlpha > 0.01f) drawFireworks(t, fireworkAlpha, colors)
                                 if (lanternAlpha > 0.01f) drawLanterns(t, lanternAlpha, colors)
@@ -522,7 +536,7 @@ fun HolidayCalendarSheet(
                                 )
                             }
 
-                            Spacer(Modifier.height(30.dp))
+                            Spacer(Modifier.height(24.dp))
 
                             // 标签：等宽小字 + 大标题，模糊过渡
                             val labelSmall: String
@@ -543,7 +557,7 @@ fun HolidayCalendarSheet(
                             }
                             CalendarLabel(small = labelSmall, title = labelTitle, colors = colors)
 
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(20.dp + sceneExtra))
 
                             // 星期行 MON-SUN
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -588,7 +602,7 @@ fun HolidayCalendarSheet(
                         if (snowAlpha > 0.01f) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 drawSnow(
-                                    timeSec.floatValue, snowAlpha, count = 45,
+                                    timeSec.floatValue, snowAlpha, count = 30,
                                     overlay = true, colors = colors
                                 )
                             }
@@ -705,19 +719,19 @@ private fun CalendarLabel(small: String, title: String, colors: CalColors) {
         anim.snapTo(0f)
         anim.animateTo(1f, tween(450))
     }
-    val a = anim.value
-    var modifier: Modifier = Modifier.graphicsLayer {
-        alpha = a
-        translationY = (1f - a) * 10.dp.toPx()
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && a < 0.999f) {
-        modifier = modifier.blur(((1f - a) * 6f).dp)
-    }
-    Column(modifier = modifier) {
+    // 动画值只在 graphicsLayer 阶段读取，不触发重组；不用 blur（低端机昂贵），只淡入+位移
+    Column(
+        modifier = Modifier.graphicsLayer {
+            val a = anim.value
+            alpha = a
+            translationY = (1f - a) * 10.dp.toPx()
+        }
+    ) {
         Text(
             text = small,
             fontFamily = MonoFontFamily,
             fontSize = 11.sp,
+            lineHeight = 15.sp,
             letterSpacing = 1.sp,
             color = colors.sceneContent.copy(alpha = 0.65f),
             maxLines = 1
@@ -725,7 +739,8 @@ private fun CalendarLabel(small: String, title: String, colors: CalColors) {
         Spacer(Modifier.height(4.dp))
         Text(
             text = title,
-            fontSize = 30.sp,
+            fontSize = 29.sp,
+            lineHeight = 36.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = (-0.5).sp,
             color = colors.sceneContent,
@@ -815,7 +830,7 @@ private fun CalendarGridWithPill(
                 .size(40.dp)
                 .graphicsLayer(alpha = pillAlpha)
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 8.dp,
                     shape = CircleShape,
                     ambientColor = tint,
                     spotColor = tint
@@ -890,6 +905,12 @@ private fun CalendarMonthGrid(
     val nextYear = nextCal.get(Calendar.YEAR)
     val nextMonth = nextCal.get(Calendar.MONTH) + 1
 
+    // 全网格共用一个入场动画（按列延迟在 layer 阶段算），避免 42 个格子各跑一个动画
+    val enter = remember(year, month) { Animatable(0f) }
+    LaunchedEffect(year, month) {
+        enter.snapTo(0f)
+        enter.animateTo(1f, tween(560))
+    }
     Column {
         for (row in 0 until rows) {
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -923,7 +944,7 @@ private fun CalendarMonthGrid(
                         inMonth = inMonth,
                         column = col,
                         direction = direction,
-                        monthKey = year * 12 + month,
+                        enterProgress = { enter.value },
                         isSelected = dateString(cellYear, cellMonth, cellDay) == focusedDate,
                         isToday = dateString(cellYear, cellMonth, cellDay) == today,
                         info = dailyQuickStats[dateString(cellYear, cellMonth, cellDay)],
@@ -946,20 +967,13 @@ private fun CalendarDayCell(
     inMonth: Boolean,
     column: Int,
     direction: Int,
-    monthKey: Int,
+    enterProgress: () -> Float,
     isSelected: Boolean,
     isToday: Boolean,
     info: DayQuickInfo?,
     modifier: Modifier = Modifier,
     onPick: (Int, Int, Int) -> Unit
 ) {
-    // 切月按列 stagger 入场
-    val enter = remember(monthKey) { Animatable(0f) }
-    LaunchedEffect(monthKey) {
-        enter.snapTo(0f)
-        kotlinx.coroutines.delay(column * 30L)
-        enter.animateTo(1f, tween(350))
-    }
     val holiday = if (inMonth) holidayInfo(year, month, day) else null
     val hasWork = (info?.logCount ?: 0) > 0
     val hasExpense = (info?.expenseCount ?: 0) > 0
@@ -970,8 +984,10 @@ private fun CalendarDayCell(
         modifier = modifier
             .height(46.dp)
             .graphicsLayer {
-                alpha = enter.value
-                translationX = direction * (1f - enter.value) * 24.dp.toPx()
+                // 按列 stagger：列越靠右越晚入场，只在 layer 阶段读动画值
+                val p = clamp01((enterProgress() - column * 0.055f) / 0.67f)
+                alpha = p
+                translationX = direction * (1f - p) * 24.dp.toPx()
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1088,11 +1104,13 @@ private fun CalendarDetailStrip(stats: DayQuickInfo?, colors: CalColors) {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (hasRecord) {
+                        val earnings = stats?.totalEarnings ?: 0.0
                         AnimatedMoneyText(
-                            amount = stats?.totalEarnings ?: 0.0,
+                            amount = earnings,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = MonoFontFamily,
-                                fontSize = 17.sp
+                                // 长金额自动缩小字号，完整显示不截断
+                                fontSize = adaptiveValueFontSize(formatMoney(earnings))
                             ),
                             color = colors.text
                         )
@@ -1130,7 +1148,7 @@ private fun CalendarDetailStrip(stats: DayQuickInfo?, colors: CalColors) {
                 fontSize = 11.sp,
                 color = colors.muted,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1147,10 +1165,12 @@ private fun DetailValue(value: String, label: String, modifier: Modifier = Modif
         Text(
             text = value,
             fontFamily = MonoFontFamily,
-            fontSize = 17.sp,
+            fontSize = adaptiveValueFontSize(value),
+            lineHeight = 22.sp,
             fontWeight = FontWeight.Bold,
             color = colors.text,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
         Spacer(Modifier.height(2.dp))
         Text(
@@ -1160,6 +1180,14 @@ private fun DetailValue(value: String, label: String, modifier: Modifier = Modif
             maxLines = 1
         )
     }
+}
+
+/** 详情条数值字号：越长越小，保证完整显示不省略 */
+private fun adaptiveValueFontSize(text: String) = when {
+    text.length <= 7 -> 17.sp
+    text.length <= 9 -> 15.sp
+    text.length <= 11 -> 13.sp
+    else -> 11.5.sp
 }
 
 private fun formatHoursCal(hours: Double): String =
@@ -1196,17 +1224,17 @@ private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
     alpha = a.alpha + (b.alpha - a.alpha) * t
 )
 
-private fun DrawScope.drawStageGlow(t: Float, tint: Color, alphaScale: Float) {
+private fun DrawScope.drawStageGlow(tint: Color, alphaScale: Float) {
     val w = size.width
     val h = size.height
     glow(
-        center = Offset(w * 0.35f + 30f * sin(t * 0.3f), h * 0.30f + 20f * cos(t * 0.23f)),
+        center = Offset(w * 0.35f, h * 0.30f),
         radius = w * 0.75f,
         color = tint,
         alpha = alphaScale
     )
     glow(
-        center = Offset(w * 0.78f - 24f * sin(t * 0.26f), h * 0.86f),
+        center = Offset(w * 0.78f, h * 0.86f),
         radius = w * 0.65f,
         color = Color(
             (tint.red * 0.5f + 30f / 255f).coerceAtMost(1f),
@@ -1230,13 +1258,13 @@ private fun DrawScope.drawAmbientRibbons(t: Float, alpha: Float, colors: CalColo
     val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
     glow(Offset(w * 0.55f, h * 0.12f), w * 0.55f, colors.ribbonA, 0.22f * alpha, blend)
     glow(Offset(w * 0.86f, h * 0.24f), w * 0.42f, colors.ribbonB, 0.16f * alpha, blend)
-    for (k in 0 until 36) {
-        val u = k / 35f
-        val baseAlpha = (0.05f + 0.10f * sin(PI.toFloat() * u)) * alpha
+    for (k in 0 until 22) {
+        val u = k / 21f
+        val baseAlpha = (0.07f + 0.13f * sin(PI.toFloat() * u)) * alpha
         val color = lerpColor(colors.ribbonA, colors.ribbonB, u)
             .copy(alpha = clamp01(if (colors.scenePlusBlend) baseAlpha else baseAlpha * 2.2f))
         val path = Path()
-        val steps = 28
+        val steps = 18
         for (s in 0..steps) {
             val xn = -0.04f + 1.08f * s / steps
             val x = xn * w
@@ -1268,11 +1296,12 @@ private fun DrawScope.drawSnow(t: Float, alpha: Float, count: Int, overlay: Bool
         glow(Offset(w * 0.25f, h * 0.04f), w * 0.42f, Color(200, 225, 255), 0.18f * alpha, blend)
     }
     for (i in 0 until count) {
-        val depth = rnd(i + 130)
+        val flake = SnowFlakes[i]
+        val depth = flake.depth
         val speed = (30f + depth * 55f) * (0.6f + depth * 0.8f)
-        val y = ((rnd(i + 50) * h + t * speed) % (h + 30f)) - 15f
-        val x = ((rnd(i) * w + sin(t * (0.6f + rnd(i + 170)) + i) * (8f + depth * 14f) + t * 6f) % (w + 30f)) - 15f
-        if (depth > 0.9f && !overlay) {
+        val y = ((flake.y0 * h + t * speed) % (h + 30f)) - 15f
+        val x = ((flake.x0 * w + sin(t * (0.6f + flake.sway) + i) * (8f + depth * 14f) + t * 6f) % (w + 30f)) - 15f
+        if (depth > 0.93f && !overlay) {
             glow(Offset(x, y), (6f + depth * 4f) * 2.2f, colors.snowColor, 0.16f * alpha * alphaScale, blend)
         } else {
             drawCircle(
@@ -1332,9 +1361,9 @@ private fun DrawScope.drawFireworks(t: Float, alpha: Float, colors: CalColors) {
                 val sNow = (1f - exp(-kk * d)) / kk
                 val dPrev = max(0f, d - 0.15f)
                 val sPrev = (1f - exp(-kk * dPrev)) / kk
-                for (i in 0 until 36) {
-                    val angle = i / 36f * 2f * PI.toFloat() + rnd(k * 31 + i) * 0.25f
-                    val speed = w * (0.34f + rnd(k * 53 + i) * 0.32f) * (if (i % 3 == 0) 0.55f else 1f)
+                for (i in 0 until 28) {
+                    val angle = i / 28f * 2f * PI.toFloat() + SparkAngleJitter[k * 36 + i] * 0.25f
+                    val speed = w * (0.34f + SparkSpeed[k * 36 + i] * 0.32f) * (if (i % 3 == 0) 0.55f else 1f)
                     val flicker = 0.6f + 0.4f * sin(d * 38f + i * 2.3f)
                     val a = clamp01((1f - life).pow(1.4f) * flicker * alpha)
                     drawLine(
@@ -1364,30 +1393,20 @@ private fun DrawScope.drawLanterns(t: Float, alpha: Float, colors: CalColors) {
     val blend = if (colors.scenePlusBlend) BlendMode.Plus else BlendMode.SrcOver
     glow(Offset(w * 0.5f, h * 0.95f), w * 0.65f, Color(255, 70, 30), 0.26f * alpha, blend)
     glow(Offset(w * 0.22f, h * 0.75f), w * 0.4f, Color(255, 150, 40), 0.14f * alpha, blend)
-    // 远到近排序
-    val order = (0 until 11).sortedBy { rnd(it + 23) }
-    for (i in order) {
-        val depth = rnd(i + 23)
+    for (i in LanternOrder) {
+        val depth = LanternDepth[i]
         val scale = 0.5f + depth * 1.0f
         val lw = w * 0.055f * scale
         val lh = lw * 1.3f
         val travel = h + 90f
         val riseSpeed = h * 0.045f * (0.6f + depth)
-        val y = h + 45f - ((rnd(i + 63) * travel + t * riseSpeed) % travel)
+        val y = h + 45f - ((LanternPhase[i] * travel + t * riseSpeed) % travel)
         val x = (i + 0.5f) / 11f * w + sin(t * 0.8f + i * 1.7f) * 8f * scale
         val a = clamp01(alpha * (0.55f + 0.45f * depth) * clamp01((h + 20f - y) / 40f))
         if (a < 0.01f) continue
         glow(Offset(x, y), lh * 2.2f, Color(255, 120, 40), 0.30f * a, blend)
         drawRoundRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(230, 50, 30).copy(alpha = a),
-                    Color(255, 120, 40).copy(alpha = a),
-                    Color(255, 214, 120).copy(alpha = a)
-                ),
-                startY = y - lh / 2f,
-                endY = y + lh / 2f
-            ),
+            color = Color(248, 96, 36).copy(alpha = a),
             topLeft = Offset(x - lw / 2f, y - lh / 2f),
             size = Size(lw, lh),
             cornerRadius = CornerRadius(lw * 0.42f)
@@ -1413,9 +1432,9 @@ private fun DrawScope.drawLanterns(t: Float, alpha: Float, colors: CalColors) {
         )
     }
     // 上升余烬
-    for (i in 0 until 24) {
-        val ph = (t * (0.10f + rnd(i + 300) * 0.12f) + rnd(i + 330)) % 1f
-        val x = rnd(i + 360) * w + sin(t + i) * 6f
+    for (i in 0 until 16) {
+        val ph = (t * (0.10f + EmberSpeed[i] * 0.12f) + EmberPhase[i]) % 1f
+        val x = EmberX[i] * w + sin(t + i) * 6f
         val y = h - ph * h
         drawCircle(
             color = Color(255, 200, 120).copy(alpha = clamp01(sin(PI.toFloat() * ph) * 0.7f * alpha)),
