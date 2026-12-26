@@ -106,7 +106,6 @@ fun AdjustmentsScreen(
 
     val subsidyTotal = data.monthlyReport.subsidyTotal
     val deductionTotal = data.monthlyReport.deductionTotal
-    val netDelta = subsidyTotal - deductionTotal
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -188,34 +187,6 @@ fun AdjustmentsScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                    }
-                }
-            }
-
-            item(key = "net_bar") {
-                LiquidGlassCard(
-                    cornerRadius = 16.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "本月奖惩净影响（自动计入月度工资条）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        val sign = if (netDelta >= 0) "+" else "-"
-                        Text(
-                            text = "$sign${formatMoney(kotlin.math.abs(netDelta))}",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                            color = if (netDelta >= 0) glass.subsidyFg else glass.deductionFg,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
                 }
             }
