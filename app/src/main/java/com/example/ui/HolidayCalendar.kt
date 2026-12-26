@@ -741,7 +741,16 @@ fun HolidayMonthPickerSheet(
                                             RoundedCornerShape(17.dp)
                                         )
                                         .clickable(role = Role.Button) {
-                                            displayYear = currentYear
+                                            // 跳到实时时间的本月份：直接确认当前年月并关闭
+                                            val nowCal = Calendar.getInstance()
+                                            onMonthConfirmed(
+                                                String.format(
+                                                    Locale.US,
+                                                    "%04d-%02d",
+                                                    nowCal.get(Calendar.YEAR),
+                                                    nowCal.get(Calendar.MONTH) + 1
+                                                )
+                                            )
                                         }
                                         .padding(horizontal = 12.dp, vertical = 7.dp)
                                         .testTag("month_picker_this_month")

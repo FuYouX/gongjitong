@@ -79,6 +79,7 @@ fun ReportsScreen(
 
     var chartMode by remember { mutableIntStateOf(0) } // 0 = earnings, 1 = pieces, 2 = hours
     var isExporting by remember { mutableStateOf(false) }
+    var showMonthPicker by remember { mutableStateOf(false) }
 
     val saveExcelLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(ExcelExporter.XLSX_MIME_TYPE)
@@ -119,6 +120,7 @@ fun ReportsScreen(
                 subtitle = "个人月度工资条 · 出勤 ${report.workDays} 天",
                 onPrevious = { onStepMonth(-1) },
                 onNext = { onStepMonth(1) },
+                onCenterClick = { showMonthPicker = true },
                 testTagPrefix = "report_month"
             )
         }
@@ -370,6 +372,26 @@ fun ReportsScreen(
                 }
             }
         }
+    }
+
+    if (showMonthPicker) {
+        HolidayMonthPickerSheet(
+            selectedMonthKey = data.selectedMonthKey,
+            onDismiss = { showMonthPicker = false },
+            onMonthConfirmed = { targetKey ->
+                showMonthPicker = false
+                val sel = data.selectedMonthKey.split("-")
+                val tgt = targetKey.split("-")
+                val selYear = sel.getOrNull(0)?.toIntOrNull()
+                val selMonth = sel.getOrNull(1)?.toIntOrNull()
+                val tgtYear = tgt.getOrNull(0)?.toIntOrNull()
+                val tgtMonth = tgt.getOrNull(1)?.toIntOrNull()
+                if (selYear != null && selMonth != null && tgtYear != null && tgtMonth != null) {
+                    val delta = (tgtYear - selYear) * 12 + (tgtMonth - selMonth)
+                    if (delta != 0) onStepMonth(delta)
+                }
+            }
+        )
     }
 }
 
