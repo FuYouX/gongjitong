@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 @Immutable
 data class GlassPalette(
     val isDark: Boolean,
+    val style: AppThemeStyle = AppThemeStyle.GLASS,
     val backdropTop: Color,
     val backdropMid: Color,
     val backdropBottom: Color,
@@ -65,6 +66,7 @@ data class GlassPalette(
 )
 
 private val CyanLightPalette = GlassPalette(
+    style = AppThemeStyle.CYAN,
     isDark = false,
     backdropTop = Color(0xFFF8FAFC),
     backdropMid = Color(0xFFF8FAFC),
@@ -104,6 +106,7 @@ private val CyanLightPalette = GlassPalette(
 )
 
 private val CyanDarkPalette = GlassPalette(
+    style = AppThemeStyle.CYAN,
     isDark = true,
     backdropTop = Color(0xFF0B1220),
     backdropMid = Color(0xFF0D1626),
@@ -146,6 +149,7 @@ private val CyanDarkPalette = GlassPalette(
 
 // 2 深海夜蓝: inherently dark, cyan-glow amount on deep gradient hero
 private val DeepSeaPalette = CyanDarkPalette.copy(
+    style = AppThemeStyle.DEEP_SEA,
     backdropTop = Color(0xFF0B1220),
     backdropMid = Color(0xFF0C1A2E),
     backdropBottom = Color(0xFF0B1220),
@@ -171,6 +175,7 @@ private val DeepSeaPalette = CyanDarkPalette.copy(
 // 3 玻璃拟态 (Atmospheric Glass): cyan->blue->violet backdrop, frosted
 // translucent-white cards (alpha ~0.45 + white rim; no true backdrop blur)
 private val GlassLightPalette = CyanLightPalette.copy(
+    style = AppThemeStyle.GLASS,
     backdropTop = Color(0xFFA5F3FC),
     backdropMid = Color(0xFFBFDBFE),
     backdropBottom = Color(0xFFDDD6FE),
@@ -207,6 +212,7 @@ private val GlassLightPalette = CyanLightPalette.copy(
 )
 
 private val GlassDarkPalette = CyanDarkPalette.copy(
+    style = AppThemeStyle.GLASS,
     backdropTop = Color(0xFF0B1326),
     backdropMid = Color(0xFF172554),
     backdropBottom = Color(0xFF2E1065),
@@ -244,6 +250,7 @@ private val GlassDarkPalette = CyanDarkPalette.copy(
 
 // 4 极简黑白 (Vercel-like monochrome)
 private val MonoLightPalette = CyanLightPalette.copy(
+    style = AppThemeStyle.MONO,
     backdropTop = Color(0xFFFFFFFF),
     backdropMid = Color(0xFFFAFAFA),
     backdropBottom = Color(0xFFF5F5F5),
@@ -274,6 +281,7 @@ private val MonoLightPalette = CyanLightPalette.copy(
 )
 
 private val MonoDarkPalette = CyanDarkPalette.copy(
+    style = AppThemeStyle.MONO,
     backdropTop = Color(0xFF0A0A0A),
     backdropMid = Color(0xFF0A0A0A),
     backdropBottom = Color(0xFF111111),
