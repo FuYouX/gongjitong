@@ -161,7 +161,7 @@ fun DailyCashflowCard(
                     label = "当日支出",
                     value = "-${formatMoney(summary.expenseTotal)}",
                     valueColor = glass.deductionFg,
-                    bgColor = glass.deductionBg.copy(alpha = if (glass.isDark) 0.55f else 0.7f),
+                    bgColor = glass.deductionBg.copy(alpha = if (glass.isDark) 0.30f else 0.35f),
                     modifier = Modifier.weight(1f)
                 )
                 CashflowCell(
@@ -169,9 +169,9 @@ fun DailyCashflowCard(
                     value = formatSignedMoney(summary.netRemaining),
                     valueColor = remainingColor,
                     bgColor = if (isPositive) {
-                        glass.subsidyBg.copy(alpha = if (glass.isDark) 0.65f else 0.85f)
+                        glass.subsidyBg.copy(alpha = if (glass.isDark) 0.32f else 0.40f)
                     } else {
-                        glass.deductionBg.copy(alpha = if (glass.isDark) 0.7f else 0.85f)
+                        glass.deductionBg.copy(alpha = if (glass.isDark) 0.32f else 0.40f)
                     },
                     modifier = Modifier.weight(1f)
                 )
