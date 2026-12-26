@@ -46,7 +46,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,11 +59,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
 import com.example.data.AdjustmentRecord
 import com.example.data.AdjustmentType
 import com.example.ui.theme.LocalGlassPalette
@@ -87,14 +95,56 @@ fun AdjustmentsScreen(
     var editingRecord by remember { mutableStateOf<AdjustmentRecord?>(null) }
     var showSheet by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<AdjustmentRecord?>(null) }
+    // 粒子消散删除状态机：dissolving（播放动画）→ pendingDelete（已隐藏、5 秒可撤销）
+    // → 超时/删下一条/离开页面才真正调用 onDeleteAdjustment；撤销则卡片弹回。
+    var dissolvingRecord by remember { mutableStateOf<AdjustmentRecord?>(null) }
+    var pendingDelete by remember { mutableStateOf<AdjustmentRecord?>(null) }
+    var restoredId by remember { mutableStateOf<String?>(null) }
 
-    val filtered = remember(data.monthAdjustments, typeFilter) {
-        if (typeFilter == null) data.monthAdjustments
-        else data.monthAdjustments.filter { it.typeEnum == typeFilter }
+    fun commitPendingDelete() {
+        val target = pendingDelete ?: return
+        pendingDelete = null
+        onDeleteAdjustment(target)
     }
 
-    val subsidyTotal = data.monthlyReport.subsidyTotal
-    val deductionTotal = data.monthlyReport.deductionTotal
+    // 待删 5 秒超时自动提交真删
+    LaunchedEffect(pendingDelete) {
+        if (pendingDelete != null) {
+            delay(5000)
+            commitPendingDelete()
+        }
+    }
+    // 离开页面（切 tab 等）时提交待删，避免删除丢失
+    DisposableEffect(Unit) {
+        onDispose { commitPendingDelete() }
+    }
+
+    // 待删记录先从列表/计数/汇总的显示中扣除（数据本身未动，撤销即恢复）
+    val visibleAdjustments = remember(data.monthAdjustments, pendingDelete) {
+        data.monthAdjustments.filter { it.id != pendingDelete?.id }
+    }
+    val filtered = remember(visibleAdjustments, typeFilter) {
+        if (typeFilter == null) visibleAdjustments
+        else visibleAdjustments.filter { it.typeEnum == typeFilter }
+    }
+
+    // 消散中途切筛选/月份导致卡片离开列表时，直接转入待删，防止状态卡死
+    LaunchedEffect(filtered, dissolvingRecord?.id) {
+        val dissolving = dissolvingRecord
+        if (dissolving != null && filtered.none { it.id == dissolving.id }) {
+            dissolvingRecord = null
+            commitPendingDelete()
+            pendingDelete = dissolving
+        }
+    }
+
+    val pendingInMonth = pendingDelete?.takeIf { it.monthKey == data.selectedMonthKey }
+    val subsidyTotal = (data.monthlyReport.subsidyTotal -
+        (pendingInMonth?.takeIf { it.typeEnum == AdjustmentType.SUBSIDY }?.amount ?: 0.0))
+        .coerceAtLeast(0.0)
+    val deductionTotal = (data.monthlyReport.deductionTotal -
+        (pendingInMonth?.takeIf { it.typeEnum == AdjustmentType.DEDUCTION }?.amount ?: 0.0))
+        .coerceAtLeast(0.0)
     val netDelta = subsidyTotal - deductionTotal
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -106,7 +156,7 @@ fun AdjustmentsScreen(
             item(key = "month_stepper") {
                 PeriodStepperBar(
                     label = data.selectedMonthKey,
-                    subtitle = "本月共 ${data.monthAdjustments.size} 笔补贴与扣罚记录",
+                    subtitle = "本月共 ${visibleAdjustments.size} 笔补贴与扣罚记录",
                     onPrevious = { onStepMonth(-1) },
                     onNext = { onStepMonth(1) },
                     testTagPrefix = "adjustment_month"
@@ -220,12 +270,12 @@ fun AdjustmentsScreen(
                     FilterChip(
                         selected = typeFilter == null,
                         onClick = { typeFilter = null },
-                        label = { Text("全部 (${data.monthAdjustments.size})") },
+                        label = { Text("全部 (${visibleAdjustments.size})") },
                         colors = chipColors,
                         modifier = Modifier.testTag("filter_adj_all")
                     )
                     AdjustmentType.entries.forEach { t ->
-                        val cnt = data.monthAdjustments.count { it.typeEnum == t }
+                        val cnt = visibleAdjustments.count { it.typeEnum == t }
                         FilterChip(
                             selected = typeFilter == t,
                             onClick = { typeFilter = if (typeFilter == t) null else t },
@@ -247,14 +297,37 @@ fun AdjustmentsScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { record ->
-                    PersonalAdjustmentCard(
-                        record = record,
-                        onEdit = {
-                            editingRecord = record
-                            showSheet = true
+                    val isDissolving = dissolvingRecord?.id == record.id
+                    ParticleDissolveBox(
+                        dissolving = isDissolving,
+                        accentColor = if (record.typeEnum == AdjustmentType.SUBSIDY) {
+                            glass.subsidyFg
+                        } else {
+                            glass.deductionFg
                         },
-                        onDelete = { deleteCandidate = record }
-                    )
+                        modifier = Modifier.fillMaxWidth(),
+                        onDissolveFinished = {
+                            if (dissolvingRecord?.id == record.id) {
+                                dissolvingRecord = null
+                                commitPendingDelete()
+                                pendingDelete = record
+                            }
+                        }
+                    ) {
+                        PersonalAdjustmentCard(
+                            record = record,
+                            enabled = !isDissolving,
+                            restored = restoredId == record.id,
+                            onRestoredShown = { if (restoredId == record.id) restoredId = null },
+                            onEdit = {
+                                editingRecord = record
+                                showSheet = true
+                            },
+                            onDelete = {
+                                if (dissolvingRecord == null) deleteCandidate = record
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -273,6 +346,18 @@ fun AdjustmentsScreen(
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 14.dp)
                 .testTag("add_adjustment_fab")
+        )
+
+        UndoDeleteCapsule(
+            visible = pendingDelete != null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 86.dp)
+                .zIndex(10f),
+            onUndo = {
+                restoredId = pendingDelete?.id
+                pendingDelete = null
+            }
         )
     }
 
@@ -299,13 +384,18 @@ fun AdjustmentsScreen(
             onDismissRequest = { deleteCandidate = null },
             title = { Text("删除该条奖惩记录？") },
             text = {
-                Text("将删除 ${target.recordDate}「${target.category}」（${formatMoney(target.amount)}），本月实发工资会重新核算。")
+                Text("将删除 ${target.recordDate}「${target.category}」（${formatMoney(target.amount)}），本月实发工资会重新核算。删除后 5 秒内可撤销。")
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeleteAdjustment(target)
                         deleteCandidate = null
+                        if (dissolvingRecord == null) {
+                            // 删第二条前，先把上一条待删提交真删
+                            commitPendingDelete()
+                            restoredId = null
+                            dissolvingRecord = target
+                        }
                     },
                     modifier = Modifier.testTag("confirm_delete_adjustment")
                 ) {
@@ -324,6 +414,9 @@ fun AdjustmentsScreen(
 @Composable
 private fun PersonalAdjustmentCard(
     record: AdjustmentRecord,
+    enabled: Boolean = true,
+    restored: Boolean = false,
+    onRestoredShown: () -> Unit = {},
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -333,11 +426,34 @@ private fun PersonalAdjustmentCard(
     val badgeBg = if (isSubsidy) glass.subsidyBg else glass.deductionBg
     val signedAmount = (if (isSubsidy) "+" else "-") + formatMoney(record.amount)
 
+    // 撤销后弹回入场（缩放+淡入），进度只在 graphicsLayer 阶段读取
+    val entrance = remember(record.id) { Animatable(if (restored) 0f else 1f) }
+    LaunchedEffect(restored) {
+        if (restored) {
+            entrance.snapTo(0f)
+            entrance.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            onRestoredShown()
+        }
+    }
+
     LiquidGlassCard(
         cornerRadius = 20.dp,
         borderTint = accentColor,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                val e = entrance.value
+                alpha = e.coerceIn(0f, 1f)
+                scaleX = 0.92f + 0.08f * e
+                scaleY = 0.92f + 0.08f * e
+                translationY = (1f - e) * 10.dp.toPx()
+            }
             .testTag("adjustment_card_${record.id}")
     ) {
         Row(
@@ -397,6 +513,7 @@ private fun PersonalAdjustmentCard(
                 Row {
                     IconButton(
                         onClick = onEdit,
+                        enabled = enabled,
                         modifier = Modifier.testTag("edit_adjustment_${record.id}")
                     ) {
                         Icon(
@@ -407,6 +524,7 @@ private fun PersonalAdjustmentCard(
                     }
                     IconButton(
                         onClick = onDelete,
+                        enabled = enabled,
                         modifier = Modifier.testTag("delete_adjustment_${record.id}")
                     ) {
                         Icon(
