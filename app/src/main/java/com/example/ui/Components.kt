@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.ChipBorder
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ChipColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
@@ -92,7 +92,7 @@ fun dialogFilterChipColors(): SelectableChipColors {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun dialogFilterChipBorder(selected: Boolean): ChipBorder {
+fun dialogFilterChipBorder(selected: Boolean): BorderStroke {
     val scheme = MaterialTheme.colorScheme
     return FilterChipDefaults.filterChipBorder(
         enabled = true,
@@ -114,7 +114,7 @@ fun dialogSuggestionChipColors(): ChipColors {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun dialogSuggestionChipBorder(): ChipBorder {
+fun dialogSuggestionChipBorder(): BorderStroke {
     val scheme = MaterialTheme.colorScheme
     return SuggestionChipDefaults.suggestionChipBorder(
         enabled = true,
