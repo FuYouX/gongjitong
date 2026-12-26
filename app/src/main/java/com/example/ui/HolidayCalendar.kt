@@ -4,8 +4,8 @@ import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateFloatAsState
-import androidx.compose.animation.animateIntOffsetAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -296,7 +296,7 @@ fun HolidayCalendarSheet(
                                 }
                         ) {
                             val t = timeSec.floatValue
-                            val effect = max(snowAlpha, max(fireworkAlpha, lanternAlpha))
+                            val effect = maxOf(snowAlpha, fireworkAlpha, lanternAlpha)
                             drawAmbientRibbons(t, 1f - 0.9f * effect)
                             if (snowAlpha > 0.01f) drawSnow(t, snowAlpha, count = 90, overlay = false)
                             if (fireworkAlpha > 0.01f) drawFireworks(t, fireworkAlpha)
@@ -882,7 +882,7 @@ private fun CalendarDetailStrip(stats: DayQuickInfo?) {
                 modifier = Modifier.weight(1f)
             )
             DetailValue(
-                value = if (hasRecord) formatHours(stats?.totalHours ?: 0.0) else "—",
+                value = if (hasRecord) formatHoursCal(stats?.totalHours ?: 0.0) else "—",
                 label = "工时",
                 modifier = Modifier.weight(1f)
             )
@@ -966,7 +966,7 @@ private fun DetailValue(value: String, label: String, modifier: Modifier = Modif
     }
 }
 
-private fun formatHours(hours: Double): String =
+private fun formatHoursCal(hours: Double): String =
     if (hours % 1.0 == 0.0) "${hours.toInt()}h" else String.format(Locale.US, "%.1fh", hours)
 
 // ---------------------------------------------------------------------------
