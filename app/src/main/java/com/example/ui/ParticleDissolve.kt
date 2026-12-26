@@ -161,7 +161,7 @@ fun ParticleDissolveBox(
                     if (dissolving) {
                         val front = (1f - timeSec.floatValue / CLIP_SECONDS * 1.15f)
                             .coerceIn(0f, 1f)
-                        clipRect(right = size.width * front) { drawContent() }
+                        clipRect(right = size.width * front) { this@drawWithContent.drawContent() }
                     } else {
                         drawContent()
                     }
