@@ -1,31 +1,11 @@
 package com.example.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,26 +14,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.LocalGlassPalette
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -80,7 +52,7 @@ private class DissolveParticle(
 
 /**
  * 包裹一张卡片。[dissolving] 变 true 后播放消散+合拢动画，
- * 结束后回调 [onDissolveFinished]（此时调用方再把卡片移出列表、进入待删状态）。
+ * 结束后回调 [onDissolveFinished]（调用方此时真正删除记录）。
  * 动画期间内容被 clip 前沿裁切，按钮应由调用方禁用。
  */
 @Composable
@@ -202,103 +174,6 @@ fun ParticleDissolveBox(
                         )
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * 「🗑 已删除 + 撤销」胶囊，撤销按钮带 [durationMillis] 倒计时条。
- * 颜色全部取自主题：胶囊 inverseSurface/inverseOnSurface，
- * 按钮 heroMid（黑白主题与胶囊同色，改用反色互换），四套主题×明暗自动适配。
- */
-@Composable
-fun UndoDeleteCapsule(
-    visible: Boolean,
-    durationMillis: Int = 5000,
-    modifier: Modifier = Modifier,
-    onUndo: () -> Unit
-) {
-    val glass = LocalGlassPalette.current
-    val scheme = MaterialTheme.colorScheme
-    val capsuleBg = scheme.inverseSurface
-    val capsuleFg = scheme.inverseOnSurface
-    val buttonBg: Color
-    val buttonFg: Color
-    if (glass.style == AppThemeStyle.MONO) {
-        buttonBg = capsuleFg
-        buttonFg = capsuleBg
-    } else {
-        buttonBg = glass.heroMid
-        buttonFg = Color.White
-    }
-
-    // 倒计时进度：只在 graphicsLayer 阶段读取
-    val progress = remember { Animatable(1f) }
-    LaunchedEffect(visible) {
-        if (visible) {
-            progress.snapTo(1f)
-            progress.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis, easing = LinearEasing)
-            )
-        }
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            ),
-            initialOffsetY = { it / 2 }
-        ) + scaleIn(initialScale = 0.9f),
-        exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it / 2 },
-        modifier = modifier
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .shadow(12.dp, RoundedCornerShape(50))
-                .clip(RoundedCornerShape(50))
-                .background(capsuleBg)
-                .border(1.dp, glass.borderMid, RoundedCornerShape(50))
-                .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-                .testTag("undo_delete_capsule")
-        ) {
-            Text(
-                text = "🗑 已删除",
-                style = MaterialTheme.typography.bodyMedium,
-                color = capsuleFg
-            )
-            Spacer(Modifier.width(14.dp))
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(buttonBg)
-                    .clickable { onUndo() }
-                    .testTag("undo_delete_button")
-            ) {
-                Text(
-                    text = "撤销",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = buttonFg,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .graphicsLayer {
-                            scaleX = progress.value
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                        }
-                        .background(buttonFg.copy(alpha = 0.45f))
-                )
             }
         }
     }
