@@ -252,6 +252,8 @@ fun DailyExpensesCard(
     totalExpense: Double,
     onAddExpense: () -> Unit,
     onEditExpense: (ExpenseRecord) -> Unit,
+    dissolvingExpenseId: String? = null,
+    onExpenseDissolveFinished: (ExpenseRecord) -> Unit = {},
     onDeleteExpense: (ExpenseRecord) -> Unit
 ) {
     val glass = LocalGlassPalette.current
@@ -335,8 +337,17 @@ fun DailyExpensesCard(
                 }
             } else {
                 expenses.forEachIndexed { idx, expense ->
+                    val isDissolving = dissolvingExpenseId == expense.id
+                    ParticleDissolveBox(
+                        dissolving = isDissolving,
+                        accentColor = glass.deductionFg,
+                        modifier = Modifier.fillMaxWidth(),
+                        onDissolveFinished = { onExpenseDissolveFinished(expense) }
+                    ) {
+                    Column {
                     if (idx > 0) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        Spacer(Modifier.height(10.dp))
                     }
                     Row(
                         modifier = Modifier
@@ -381,6 +392,7 @@ fun DailyExpensesCard(
                         )
                         IconButton(
                             onClick = { onEditExpense(expense) },
+                            enabled = !isDissolving,
                             modifier = Modifier.testTag("edit_expense_${expense.id}")
                         ) {
                             Icon(
@@ -392,6 +404,7 @@ fun DailyExpensesCard(
                         }
                         IconButton(
                             onClick = { onDeleteExpense(expense) },
+                            enabled = !isDissolving,
                             modifier = Modifier.testTag("delete_expense_${expense.id}")
                         ) {
                             Icon(
@@ -401,6 +414,8 @@ fun DailyExpensesCard(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                    }
+                    }
                     }
                 }
             }

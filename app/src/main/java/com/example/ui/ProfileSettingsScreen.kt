@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,13 @@ fun ProfileSettingsScreen(
     var editingPieceItem by remember { mutableStateOf<PieceItem?>(null) }
     var showPieceDialog by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<PieceItem?>(null) }
+    // 粒子消散删除：确认后消散+合拢，播完真删
+    val dissolveDelete = rememberDissolveDelete({ it.id }, onDeletePieceItem)
+
+    // 消散中途计件项离开列表时，直接真删，防止状态卡死
+    LaunchedEffect(data.pieceItems, dissolveDelete.dissolving?.id) {
+        dissolveDelete.commitIfMissing(data.pieceItems.map { it.id })
+    }
 
     val profile = data.profile
 
@@ -253,14 +261,25 @@ fun ProfileSettingsScreen(
             }
         } else {
             items(data.pieceItems, key = { it.id }) { item ->
-                PieceItemRowCard(
-                    item = item,
-                    onEdit = {
-                        editingPieceItem = item
-                        showPieceDialog = true
-                    },
-                    onDelete = { deleteCandidate = item }
-                )
+                val isDissolving = dissolveDelete.isDissolving(item)
+                ParticleDissolveBox(
+                    dissolving = isDissolving,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                    onDissolveFinished = { dissolveDelete.finish(item) }
+                ) {
+                    PieceItemRowCard(
+                        item = item,
+                        enabled = !isDissolving,
+                        onEdit = {
+                            editingPieceItem = item
+                            showPieceDialog = true
+                        },
+                        onDelete = {
+                            if (!dissolveDelete.isBusy) deleteCandidate = item
+                        }
+                    )
+                }
             }
         }
 
@@ -330,8 +349,8 @@ fun ProfileSettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeletePieceItem(target)
                         deleteCandidate = null
+                        dissolveDelete.start(target)
                     },
                     modifier = Modifier.testTag("confirm_delete_piece_item")
                 ) {
@@ -350,6 +369,7 @@ fun ProfileSettingsScreen(
 @Composable
 private fun PieceItemRowCard(
     item: PieceItem,
+    enabled: Boolean = true,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -402,6 +422,7 @@ private fun PieceItemRowCard(
             Row {
                 IconButton(
                     onClick = onEdit,
+                    enabled = enabled,
                     modifier = Modifier.testTag("edit_piece_item_${item.id}")
                 ) {
                     Icon(
@@ -412,6 +433,7 @@ private fun PieceItemRowCard(
                 }
                 IconButton(
                     onClick = onDelete,
+                    enabled = enabled,
                     modifier = Modifier.testTag("delete_piece_item_${item.id}")
                 ) {
                     Icon(

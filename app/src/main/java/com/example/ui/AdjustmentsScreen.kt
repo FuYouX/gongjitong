@@ -48,12 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,14 +90,7 @@ fun AdjustmentsScreen(
     var showSheet by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<AdjustmentRecord?>(null) }
     // 粒子消散删除：确认后播放消散+合拢动画，播完直接真删（无撤销）。
-    var dissolvingRecord by remember { mutableStateOf<AdjustmentRecord?>(null) }
-
-    // 离开页面（切 tab 等）时若正在消散，直接提交删除，避免删了没生效
-    val dissolvingRef = rememberUpdatedState(dissolvingRecord)
-    val deleteRef = rememberUpdatedState(onDeleteAdjustment)
-    DisposableEffect(Unit) {
-        onDispose { dissolvingRef.value?.let { deleteRef.value(it) } }
-    }
+    val dissolveDelete = rememberDissolveDelete({ it.id }, onDeleteAdjustment)
 
     val visibleAdjustments = data.monthAdjustments
     val filtered = remember(visibleAdjustments, typeFilter) {
@@ -108,12 +99,8 @@ fun AdjustmentsScreen(
     }
 
     // 消散中途切筛选/月份导致卡片离开列表时，直接真删，防止状态卡死
-    LaunchedEffect(filtered, dissolvingRecord?.id) {
-        val dissolving = dissolvingRecord
-        if (dissolving != null && filtered.none { it.id == dissolving.id }) {
-            dissolvingRecord = null
-            onDeleteAdjustment(dissolving)
-        }
+    LaunchedEffect(filtered, dissolveDelete.dissolving?.id) {
+        dissolveDelete.commitIfMissing(filtered.map { it.id })
     }
 
     val subsidyTotal = data.monthlyReport.subsidyTotal
@@ -270,7 +257,7 @@ fun AdjustmentsScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { record ->
-                    val isDissolving = dissolvingRecord?.id == record.id
+                    val isDissolving = dissolveDelete.isDissolving(record)
                     ParticleDissolveBox(
                         dissolving = isDissolving,
                         accentColor = if (record.typeEnum == AdjustmentType.SUBSIDY) {
@@ -279,12 +266,7 @@ fun AdjustmentsScreen(
                             glass.deductionFg
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        onDissolveFinished = {
-                            if (dissolvingRecord?.id == record.id) {
-                                dissolvingRecord = null
-                                onDeleteAdjustment(record)
-                            }
-                        }
+                        onDissolveFinished = { dissolveDelete.finish(record) }
                     ) {
                         PersonalAdjustmentCard(
                             record = record,
@@ -294,7 +276,7 @@ fun AdjustmentsScreen(
                                 showSheet = true
                             },
                             onDelete = {
-                                if (dissolvingRecord == null) deleteCandidate = record
+                                if (!dissolveDelete.isBusy) deleteCandidate = record
                             }
                         )
                     }
@@ -353,9 +335,7 @@ fun AdjustmentsScreen(
                 TextButton(
                     onClick = {
                         deleteCandidate = null
-                        if (dissolvingRecord == null) {
-                            dissolvingRecord = target
-                        }
+                        dissolveDelete.start(target)
                     },
                     modifier = Modifier.testTag("confirm_delete_adjustment")
                 ) {

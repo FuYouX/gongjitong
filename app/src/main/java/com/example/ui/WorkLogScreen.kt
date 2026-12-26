@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,10 +110,22 @@ fun WorkLogScreen(
     var showCalendarPicker by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<WorkLog?>(null) }
     var deleteExpenseCandidate by remember { mutableStateOf<ExpenseRecord?>(null) }
+    // 粒子消散删除（记工+支出共用忙碌状态：消散中其它删除忽略）
+    val workLogDissolve = rememberDissolveDelete({ it.id }, onDeleteWorkLog)
+    val expenseDissolve = rememberDissolveDelete({ it.id }, onDeleteExpense)
+    val deleteBusy = workLogDissolve.isBusy || expenseDissolve.isBusy
 
     val filteredLogs = remember(data.dailyLogs, modeFilter) {
         if (modeFilter == null) data.dailyLogs
         else data.dailyLogs.filter { it.modeEnum == modeFilter }
+    }
+
+    // 消散中途切筛选/日期导致卡片离开列表时，直接真删，防止状态卡死
+    LaunchedEffect(filteredLogs, workLogDissolve.dissolving?.id) {
+        workLogDissolve.commitIfMissing(filteredLogs.map { it.id })
+    }
+    LaunchedEffect(data.dailyExpenses, expenseDissolve.dissolving?.id) {
+        expenseDissolve.commitIfMissing(data.dailyExpenses.map { it.id })
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -189,14 +202,29 @@ fun WorkLogScreen(
                 }
             } else {
                 items(filteredLogs, key = { it.id }) { log ->
-                    PersonalWorkLogCard(
-                        log = log,
-                        onEdit = {
-                            editingLog = log
-                            showSheet = true
+                    val isDissolving = workLogDissolve.isDissolving(log)
+                    ParticleDissolveBox(
+                        dissolving = isDissolving,
+                        accentColor = when (log.modeEnum) {
+                            WorkMode.PIECE -> MaterialTheme.colorScheme.primary
+                            WorkMode.HOURLY -> glass.amberFg
+                            WorkMode.HYBRID -> glass.hybridFg
                         },
-                        onDelete = { deleteCandidate = log }
-                    )
+                        modifier = Modifier.fillMaxWidth(),
+                        onDissolveFinished = { workLogDissolve.finish(log) }
+                    ) {
+                        PersonalWorkLogCard(
+                            log = log,
+                            enabled = !isDissolving,
+                            onEdit = {
+                                editingLog = log
+                                showSheet = true
+                            },
+                            onDelete = {
+                                if (!deleteBusy) deleteCandidate = log
+                            }
+                        )
+                    }
                 }
             }
 
@@ -213,8 +241,10 @@ fun WorkLogScreen(
                         editingExpense = exp
                         showExpenseSheet = true
                     },
+                    dissolvingExpenseId = expenseDissolve.dissolving?.id,
+                    onExpenseDissolveFinished = { exp -> expenseDissolve.finish(exp) },
                     onDeleteExpense = { exp ->
-                        deleteExpenseCandidate = exp
+                        if (!deleteBusy) deleteExpenseCandidate = exp
                     }
                 )
             }
@@ -307,8 +337,8 @@ fun WorkLogScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeleteWorkLog(target)
                         deleteCandidate = null
+                        if (!expenseDissolve.isBusy) workLogDissolve.start(target)
                     },
                     modifier = Modifier.testTag("confirm_delete_worklog")
                 ) {
@@ -337,8 +367,8 @@ fun WorkLogScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeleteExpense(target)
                         deleteExpenseCandidate = null
+                        if (!workLogDissolve.isBusy) expenseDissolve.start(target)
                     },
                     modifier = Modifier.testTag("confirm_delete_expense")
                 ) {
@@ -581,6 +611,7 @@ private fun DailyAdjustmentsSummaryCard(
 @Composable
 private fun PersonalWorkLogCard(
     log: WorkLog,
+    enabled: Boolean = true,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -749,6 +780,7 @@ private fun PersonalWorkLogCard(
                 Row {
                     IconButton(
                         onClick = onEdit,
+                        enabled = enabled,
                         modifier = Modifier.testTag("edit_worklog_${log.id}")
                     ) {
                         Icon(
@@ -759,6 +791,7 @@ private fun PersonalWorkLogCard(
                     }
                     IconButton(
                         onClick = onDelete,
+                        enabled = enabled,
                         modifier = Modifier.testTag("delete_worklog_${log.id}")
                     ) {
                         Icon(

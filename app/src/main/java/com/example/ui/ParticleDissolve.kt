@@ -7,11 +7,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -49,6 +51,66 @@ private class DissolveParticle(
     val delay: Float,
     val semantic: Boolean
 )
+
+/**
+ * 粒子消散删除的公共状态机（奖惩/记工/支出/计件项共用）：
+ * 确认后 [start] 播放消散，播完 [finish] 才调用真删回调；
+ * 消散中其它删除被忽略（[isBusy] 时 [start] 无效）；
+ * 卡片中途离开列表（切筛选/日期/月份）由调用方 [commitIfMissing] 直接真删；
+ * 离开页面时若正在消散，[rememberDissolveDelete] 的 onDispose 直接提交。
+ */
+class DissolveDeleteState<T> internal constructor(
+    private val idOf: (T) -> String
+) {
+    var dissolving by mutableStateOf<T?>(null)
+        private set
+
+    internal var onDelete: (T) -> Unit = {}
+
+    val isBusy: Boolean get() = dissolving != null
+
+    fun isDissolving(item: T): Boolean =
+        dissolving?.let { idOf(it) == idOf(item) } == true
+
+    fun start(item: T) {
+        if (dissolving == null) dissolving = item
+    }
+
+    fun finish(item: T) {
+        val target = dissolving ?: return
+        if (idOf(target) == idOf(item)) {
+            dissolving = null
+            onDelete(target)
+        }
+    }
+
+    fun commitIfMissing(visibleIds: Collection<String>) {
+        val target = dissolving ?: return
+        if (idOf(target) !in visibleIds) {
+            dissolving = null
+            onDelete(target)
+        }
+    }
+
+    internal fun commitOnDispose() {
+        val target = dissolving ?: return
+        dissolving = null
+        onDelete(target)
+    }
+}
+
+@Composable
+fun <T> rememberDissolveDelete(
+    idOf: (T) -> String,
+    onDelete: (T) -> Unit
+): DissolveDeleteState<T> {
+    val state = remember { DissolveDeleteState(idOf) }
+    SideEffect { state.onDelete = onDelete }
+    DisposableEffect(state) {
+        onDispose { state.commitOnDispose() }
+    }
+    return state
+}
 
 /**
  * 包裹一张卡片。[dissolving] 变 true 后播放消散+合拢动画，
