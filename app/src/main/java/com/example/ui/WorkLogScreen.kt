@@ -52,7 +52,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -293,6 +292,10 @@ fun WorkLogScreen(
 
     deleteCandidate?.let { target ->
         AlertDialog(
+            containerColor = glass.dialogFill,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.border(1.dp, glass.borderMid, RoundedCornerShape(28.dp)),
             onDismissRequest = { deleteCandidate = null },
             title = { Text("删除该条记工记录？") },
             text = {
@@ -322,6 +325,10 @@ fun WorkLogScreen(
 
     deleteExpenseCandidate?.let { target ->
         AlertDialog(
+            containerColor = glass.dialogFill,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.border(1.dp, glass.borderMid, RoundedCornerShape(28.dp)),
             onDismissRequest = { deleteExpenseCandidate = null },
             title = { Text("删除该笔支出记录？") },
             text = {
@@ -840,7 +847,9 @@ private fun PersonalWorkLogSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        containerColor = glass.dialogFill,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = glass.dialogScrim
     ) {
         Column(
             modifier = Modifier
@@ -859,6 +868,7 @@ private fun PersonalWorkLogSheet(
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 WorkMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(
+                        colors = dialogSegmentedButtonColors(),
                         selected = workMode == mode,
                         onClick = { workMode = mode },
                         shape = SegmentedButtonDefaults.itemShape(index, WorkMode.entries.size),
@@ -870,6 +880,7 @@ private fun PersonalWorkLogSheet(
             }
 
             OutlinedTextField(
+                colors = dialogTextFieldColors(),
                 value = workDate,
                 onValueChange = { workDate = it },
                 label = { Text("记工日期 (YYYY-MM-DD)") },
@@ -911,13 +922,16 @@ private fun PersonalWorkLogSheet(
                                     unitPriceText = item.unitPrice.toString()
                                     unitLabel = item.unitLabel
                                 },
-                                label = { Text("${item.name} ¥${item.unitPrice}/${item.unitLabel}", maxLines = 1) }
+                                label = { Text("${item.name} ¥${item.unitPrice}/${item.unitLabel}", maxLines = 1) },
+                                colors = dialogFilterChipColors(),
+                                border = dialogFilterChipBorder(selected)
                             )
                         }
                     }
                 }
 
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = pieceItemName,
                     onValueChange = { pieceItemName = it },
                     label = { Text("工序 / 产品名称") },
@@ -932,6 +946,7 @@ private fun PersonalWorkLogSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = unitPriceText,
                         onValueChange = { unitPriceText = it },
                         label = { Text("单价 (元)") },
@@ -942,6 +957,7 @@ private fun PersonalWorkLogSheet(
                             .testTag("worklog_unit_price_input")
                     )
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = unitLabel,
                         onValueChange = { unitLabel = it },
                         label = { Text("单位") },
@@ -955,6 +971,7 @@ private fun PersonalWorkLogSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = quantityText,
                         onValueChange = { quantityText = it.filter { ch -> ch.isDigit() } },
                         label = { Text("完成总数 ($unitLabel)") },
@@ -965,6 +982,7 @@ private fun PersonalWorkLogSheet(
                             .testTag("worklog_quantity_input")
                     )
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = defectText,
                         onValueChange = { defectText = it.filter { ch -> ch.isDigit() } },
                         label = { Text("次品数") },
@@ -986,25 +1004,22 @@ private fun PersonalWorkLogSheet(
                         SuggestionChip(
                             onClick = { quantityText = (qty - delta).coerceAtLeast(0L).toString() },
                             label = { Text("-$delta$unitLabel") },
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = glass.quickChipBg,
-                                labelColor = glass.quickChipFg
-                            )
+                            colors = dialogSuggestionChipColors(),
+                            border = dialogSuggestionChipBorder()
                         )
                     }
                     listOf(20L, 50L, 100L, 200L).forEach { delta ->
                         SuggestionChip(
                             onClick = { quantityText = (qty + delta).toString() },
                             label = { Text("+$delta$unitLabel") },
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = glass.quickChipBg,
-                                labelColor = glass.quickChipFg
-                            )
+                            colors = dialogSuggestionChipColors(),
+                            border = dialogSuggestionChipBorder()
                         )
                     }
                 }
             } else {
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = pieceItemName,
                     onValueChange = { pieceItemName = it },
                     label = { Text("工作内容（选填，如：白班装配、换线调试）") },
@@ -1018,6 +1033,7 @@ private fun PersonalWorkLogSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = regularHoursText,
                     onValueChange = { regularHoursText = it },
                     label = { Text("正常工时 (h)") },
@@ -1028,6 +1044,7 @@ private fun PersonalWorkLogSheet(
                         .testTag("worklog_regular_hours_input")
                 )
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = overtimeHoursText,
                     onValueChange = { overtimeHoursText = it },
                     label = { Text("加班工时 (h)") },
@@ -1045,10 +1062,10 @@ private fun PersonalWorkLogSheet(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SuggestionChip(onClick = { regularHoursText = "8.0" }, label = { Text("正班 8h") })
-                SuggestionChip(onClick = { regularHoursText = "10.0" }, label = { Text("长白班 10h") })
-                SuggestionChip(onClick = { overtimeHoursText = "2.0" }, label = { Text("加班 2h") })
-                SuggestionChip(onClick = { overtimeHoursText = "3.0" }, label = { Text("加班 3h") })
+                SuggestionChip(onClick = { regularHoursText = "8.0" }, label = { Text("正班 8h") }, colors = dialogSuggestionChipColors(), border = dialogSuggestionChipBorder())
+                SuggestionChip(onClick = { regularHoursText = "10.0" }, label = { Text("长白班 10h") }, colors = dialogSuggestionChipColors(), border = dialogSuggestionChipBorder())
+                SuggestionChip(onClick = { overtimeHoursText = "2.0" }, label = { Text("加班 2h") }, colors = dialogSuggestionChipColors(), border = dialogSuggestionChipBorder())
+                SuggestionChip(onClick = { overtimeHoursText = "3.0" }, label = { Text("加班 3h") }, colors = dialogSuggestionChipColors(), border = dialogSuggestionChipBorder())
             }
 
             if (workMode != WorkMode.PIECE) {
@@ -1057,6 +1074,7 @@ private fun PersonalWorkLogSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = hourlyRateText,
                         onValueChange = { hourlyRateText = it },
                         label = { Text("标准时薪 (元/h)") },
@@ -1067,6 +1085,7 @@ private fun PersonalWorkLogSheet(
                             .testTag("worklog_hourly_rate_input")
                     )
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = overtimeMultiplierText,
                         onValueChange = { overtimeMultiplierText = it },
                         label = { Text("加班倍率") },
@@ -1084,13 +1103,16 @@ private fun PersonalWorkLogSheet(
                     listOf("1.5" to "平时 1.5x", "2.0" to "周末 2.0x", "3.0" to "节假 3.0x").forEach { (m, lbl) ->
                         SuggestionChip(
                             onClick = { overtimeMultiplierText = m },
-                            label = { Text(lbl) }
+                            label = { Text(lbl) },
+                            colors = dialogSuggestionChipColors(),
+                            border = dialogSuggestionChipBorder()
                         )
                     }
                 }
             }
 
             OutlinedTextField(
+                colors = dialogTextFieldColors(),
                 value = notes,
                 onValueChange = { notes = it },
                 label = { Text("备注（选填）") },

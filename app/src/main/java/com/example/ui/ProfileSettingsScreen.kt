@@ -320,6 +320,10 @@ fun ProfileSettingsScreen(
 
     deleteCandidate?.let { target ->
         AlertDialog(
+            containerColor = glass.dialogFill,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.border(1.dp, glass.borderMid, RoundedCornerShape(28.dp)),
             onDismissRequest = { deleteCandidate = null },
             title = { Text("删除常用计件项？") },
             text = { Text("确定要从单价库删除「${target.name}」吗？已保存的历史记工记录不会受影响。") },
@@ -427,6 +431,7 @@ private fun EditProfileDialog(
     onDismiss: () -> Unit,
     onSave: (PersonalProfile) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     var name by remember { mutableStateOf(profile.workerName) }
     var jobTitle by remember { mutableStateOf(profile.jobTitle) }
     var baseSalary by remember { mutableStateOf(profile.baseSalary.toString()) }
@@ -435,6 +440,10 @@ private fun EditProfileDialog(
     var monthlyGoal by remember { mutableStateOf(profile.monthlyGoal.toString()) }
 
     AlertDialog(
+        containerColor = glass.dialogFill,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.border(1.dp, glass.borderMid, RoundedCornerShape(28.dp)),
         onDismissRequest = onDismiss,
         title = { Text("设置个人薪资标准", fontWeight = FontWeight.Bold) },
         text = {
@@ -443,6 +452,7 @@ private fun EditProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("称呼 / 记工本名称") },
@@ -450,6 +460,7 @@ private fun EditProfileDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = jobTitle,
                     onValueChange = { jobTitle = it },
                     label = { Text("岗位 / 工种") },
@@ -457,6 +468,7 @@ private fun EditProfileDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = baseSalary,
                     onValueChange = { baseSalary = it },
                     label = { Text("月度固定底薪 (元，无底薪填 0)") },
@@ -466,6 +478,7 @@ private fun EditProfileDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = hourlyRate,
                         onValueChange = { hourlyRate = it },
                         label = { Text("标准时薪 (元/h)") },
@@ -474,6 +487,7 @@ private fun EditProfileDialog(
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = overtimeMult,
                         onValueChange = { overtimeMult = it },
                         label = { Text("加班倍率") },
@@ -483,6 +497,7 @@ private fun EditProfileDialog(
                     )
                 }
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = monthlyGoal,
                     onValueChange = { monthlyGoal = it },
                     label = { Text("月薪目标 (元，用于首页进度条)") },
@@ -535,6 +550,10 @@ private fun EditPieceItemDialog(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
+        containerColor = glass.dialogFill,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.border(1.dp, glass.borderMid, RoundedCornerShape(28.dp)),
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -545,6 +564,7 @@ private fun EditPieceItemDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("工序 / 产品名称") },
@@ -554,6 +574,7 @@ private fun EditPieceItemDialog(
                         .testTag("piece_item_name_input")
                 )
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = category,
                     onValueChange = { category = it },
                     label = { Text("分类（选填，如：装配、包装、车缝）") },
@@ -562,6 +583,7 @@ private fun EditPieceItemDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = unitPrice,
                         onValueChange = { unitPrice = it },
                         label = { Text("计件单价 (元)") },
@@ -572,6 +594,7 @@ private fun EditPieceItemDialog(
                             .testTag("piece_item_price_input")
                     )
                     OutlinedTextField(
+                        colors = dialogTextFieldColors(),
                         value = unitLabel,
                         onValueChange = { unitLabel = it },
                         label = { Text("单位") },

@@ -20,11 +20,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ChipBorder
+import androidx.compose.material3.ChipColors
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButtonColors
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +53,89 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.MonoFontFamily
 import java.util.Locale
+
+/**
+ * Themed colors for controls inside popups (AlertDialog / bottom sheets).
+ * Material defaults use scheme outline/outlineVariant, which in the glass
+ * themes are near-white and vanish on the dialog fill; these derive from
+ * the palette instead so all 4 themes x light/dark stay readable.
+ */
+@Composable
+fun dialogTextFieldColors(): TextFieldColors {
+    val glass = LocalGlassPalette.current
+    val scheme = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedTextColor = scheme.onSurface,
+        unfocusedTextColor = scheme.onSurface,
+        focusedContainerColor = glass.chipFill,
+        unfocusedContainerColor = glass.chipFill,
+        cursorColor = scheme.primary,
+        focusedBorderColor = scheme.primary,
+        unfocusedBorderColor = scheme.onSurfaceVariant.copy(alpha = 0.45f),
+        focusedLabelColor = scheme.primary,
+        unfocusedLabelColor = scheme.onSurfaceVariant
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun dialogFilterChipColors(): SelectableChipColors {
+    val glass = LocalGlassPalette.current
+    val scheme = MaterialTheme.colorScheme
+    return FilterChipDefaults.filterChipColors(
+        containerColor = glass.chipFill,
+        labelColor = scheme.onSurfaceVariant,
+        selectedContainerColor = glass.chipSelectedFill,
+        selectedLabelColor = scheme.onSurface
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun dialogFilterChipBorder(selected: Boolean): ChipBorder {
+    val scheme = MaterialTheme.colorScheme
+    return FilterChipDefaults.filterChipBorder(
+        enabled = true,
+        selected = selected,
+        borderColor = scheme.onSurfaceVariant.copy(alpha = 0.35f),
+        selectedBorderColor = scheme.primary.copy(alpha = 0.60f)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun dialogSuggestionChipColors(): ChipColors {
+    val glass = LocalGlassPalette.current
+    return SuggestionChipDefaults.suggestionChipColors(
+        containerColor = glass.quickChipBg,
+        labelColor = glass.quickChipFg
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun dialogSuggestionChipBorder(): ChipBorder {
+    val scheme = MaterialTheme.colorScheme
+    return SuggestionChipDefaults.suggestionChipBorder(
+        enabled = true,
+        borderColor = scheme.onSurfaceVariant.copy(alpha = 0.35f)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun dialogSegmentedButtonColors(): SegmentedButtonColors {
+    val glass = LocalGlassPalette.current
+    val scheme = MaterialTheme.colorScheme
+    return SegmentedButtonDefaults.colors(
+        activeContainerColor = glass.chipSelectedFill,
+        activeContentColor = scheme.onSurface,
+        inactiveContainerColor = glass.chipFill,
+        inactiveContentColor = scheme.onSurfaceVariant,
+        activeBorderColor = scheme.primary.copy(alpha = 0.55f),
+        inactiveBorderColor = scheme.onSurfaceVariant.copy(alpha = 0.35f)
+    )
+}
 
 fun formatMoney(amount: Double): String = "¥${String.format(Locale.US, "%,.2f", amount)}"
 fun formatHours(hours: Double): String = "${String.format(Locale.US, "%.1f", hours)}h"

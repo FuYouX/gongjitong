@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -339,6 +340,10 @@ fun AdjustmentsScreen(
 
     deleteCandidate?.let { target ->
         AlertDialog(
+            containerColor = glass.dialogFill,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.border(1.dp, glass.borderMid, RoundedCornerShape(28.dp)),
             onDismissRequest = { deleteCandidate = null },
             title = { Text("删除该条奖惩记录？") },
             text = {
@@ -497,7 +502,9 @@ private fun PersonalAdjustmentSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        containerColor = glass.dialogFill,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = glass.dialogScrim
     ) {
         Column(
             modifier = Modifier
@@ -516,6 +523,7 @@ private fun PersonalAdjustmentSheet(
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 AdjustmentType.entries.forEachIndexed { idx, adjType ->
                     SegmentedButton(
+                        colors = dialogSegmentedButtonColors(),
                         selected = type == adjType,
                         onClick = {
                             if (type != adjType) {
@@ -549,12 +557,15 @@ private fun PersonalAdjustmentSheet(
                     FilterChip(
                         selected = category == preset,
                         onClick = { category = preset },
-                        label = { Text(preset) }
+                        label = { Text(preset) },
+                        colors = dialogFilterChipColors(),
+                        border = dialogFilterChipBorder(category == preset)
                     )
                 }
             }
 
             OutlinedTextField(
+                colors = dialogTextFieldColors(),
                 value = category,
                 onValueChange = { category = it },
                 label = { Text("补贴 / 扣罚类目") },
@@ -569,6 +580,7 @@ private fun PersonalAdjustmentSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("金额 (元)") },
@@ -579,6 +591,7 @@ private fun PersonalAdjustmentSheet(
                         .testTag("adjustment_amount_input")
                 )
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = recordDate,
                     onValueChange = { recordDate = it },
                     label = { Text("日期") },
@@ -607,12 +620,15 @@ private fun PersonalAdjustmentSheet(
                 listOf("50", "100", "200", "300", "500").forEach { quickAmt ->
                     SuggestionChip(
                         onClick = { amountText = quickAmt },
-                        label = { Text("¥$quickAmt") }
+                        label = { Text("¥$quickAmt") },
+                        colors = dialogSuggestionChipColors(),
+                        border = dialogSuggestionChipBorder()
                     )
                 }
             }
 
             OutlinedTextField(
+                colors = dialogTextFieldColors(),
                 value = reason,
                 onValueChange = { reason = it },
                 label = { Text("说明 / 备注（选填）") },

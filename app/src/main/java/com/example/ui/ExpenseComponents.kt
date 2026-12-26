@@ -439,7 +439,9 @@ fun PersonalExpenseSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        containerColor = glass.dialogFill,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = glass.dialogScrim
     ) {
         Column(
             modifier = Modifier
@@ -470,12 +472,15 @@ fun PersonalExpenseSheet(
                     FilterChip(
                         selected = category == preset,
                         onClick = { category = preset },
-                        label = { Text(preset, maxLines = 1) }
+                        label = { Text(preset, maxLines = 1) },
+                        colors = dialogFilterChipColors(),
+                        border = dialogFilterChipBorder(category == preset)
                     )
                 }
             }
 
             OutlinedTextField(
+                colors = dialogTextFieldColors(),
                 value = category,
                 onValueChange = { category = it },
                 label = { Text("支出分类") },
@@ -490,6 +495,7 @@ fun PersonalExpenseSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("支出金额 (元)") },
@@ -500,6 +506,7 @@ fun PersonalExpenseSheet(
                         .testTag("expense_amount_input")
                 )
                 OutlinedTextField(
+                    colors = dialogTextFieldColors(),
                     value = recordDate,
                     onValueChange = { recordDate = it },
                     label = { Text("日期") },
@@ -528,12 +535,15 @@ fun PersonalExpenseSheet(
                 listOf("15", "25", "35", "50", "100", "200").forEach { quickAmt ->
                     SuggestionChip(
                         onClick = { amountText = quickAmt },
-                        label = { Text("¥$quickAmt") }
+                        label = { Text("¥$quickAmt") },
+                        colors = dialogSuggestionChipColors(),
+                        border = dialogSuggestionChipBorder()
                     )
                 }
             }
 
             OutlinedTextField(
+                colors = dialogTextFieldColors(),
                 value = notes,
                 onValueChange = { notes = it },
                 label = { Text("备注（选填，如：午餐盒饭、电动车充电）") },

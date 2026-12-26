@@ -62,7 +62,10 @@ data class GlassPalette(
     val heroTrack: Color = Color.White.copy(alpha = 0.24f),
     val heroAmountStart: Color = Color.White,
     val heroAmountEnd: Color = Color.White,
-    val dockActiveFg: Color = Color(0xFF0369A1)
+    val dockActiveFg: Color = Color(0xFF0369A1),
+    // Popup (AlertDialog / ModalBottomSheet) container + scrim, per theme
+    val dialogFill: Color = Color.White,
+    val dialogScrim: Color = Color.Black.copy(alpha = 0.32f)
 )
 
 private val CyanLightPalette = GlassPalette(
@@ -102,7 +105,9 @@ private val CyanLightPalette = GlassPalette(
     stepperBg = Color(0xFFECFEFF),
     stepperFg = Color(0xFF0369A1),
     quickChipBg = Color(0xFFF0F9FF),
-    quickChipFg = Color(0xFF155E75)
+    quickChipFg = Color(0xFF155E75),
+    dialogFill = Color.White.copy(alpha = 0.98f),
+    dialogScrim = Color(0xFF0F172A).copy(alpha = 0.32f)
 )
 
 private val CyanDarkPalette = GlassPalette(
@@ -143,7 +148,9 @@ private val CyanDarkPalette = GlassPalette(
     stepperFg = Color(0xFFA5F3FC),
     quickChipBg = Color(0xFF0C2D3E),
     quickChipFg = Color(0xFF7DD3FC),
-    dockActiveFg = Color.White
+    dockActiveFg = Color.White,
+    dialogFill = Color(0xFF16233A).copy(alpha = 0.97f),
+    dialogScrim = Color.Black.copy(alpha = 0.55f)
 )
 
 
@@ -169,7 +176,9 @@ private val DeepSeaPalette = CyanDarkPalette.copy(
     heroProgress = Color(0xFF38BDF8),
     heroTrack = Color.White.copy(alpha = 0.14f),
     heroAmountStart = Color(0xFF38BDF8),
-    heroAmountEnd = Color(0xFF22D3EE)
+    heroAmountEnd = Color(0xFF22D3EE),
+    dialogFill = Color(0xFF111C2E).copy(alpha = 0.98f),
+    dialogScrim = Color(0xFF020617).copy(alpha = 0.62f)
 )
 
 // 3 玻璃拟态 (Atmospheric Glass): cyan->blue->violet backdrop, frosted
@@ -208,7 +217,9 @@ private val GlassLightPalette = CyanLightPalette.copy(
     heroProgress = Color(0xFF0284C7),
     heroTrack = Color.White.copy(alpha = 0.65f),
     heroAmountStart = Color(0xFF0891B2),
-    heroAmountEnd = Color(0xFF2563EB)
+    heroAmountEnd = Color(0xFF2563EB),
+    dialogFill = Color.White.copy(alpha = 0.85f),
+    dialogScrim = Color(0xFF155E75).copy(alpha = 0.28f)
 )
 
 private val GlassDarkPalette = CyanDarkPalette.copy(
@@ -247,7 +258,9 @@ private val GlassDarkPalette = CyanDarkPalette.copy(
     heroProgress = Color(0xFF38BDF8),
     heroTrack = Color.White.copy(alpha = 0.18f),
     heroAmountStart = Color(0xFF22D3EE),
-    heroAmountEnd = Color(0xFF60A5FA)
+    heroAmountEnd = Color(0xFF60A5FA),
+    dialogFill = Color(0xFF1B2748).copy(alpha = 0.92f),
+    dialogScrim = Color(0xFF050A1A).copy(alpha = 0.60f)
 )
 
 // 4 极简黑白 (Vercel-like monochrome)
@@ -279,7 +292,9 @@ private val MonoLightPalette = CyanLightPalette.copy(
     stepperBg = Color(0xFFF5F5F5),
     stepperFg = Color(0xFF171717),
     quickChipBg = Color(0xFFF5F5F5),
-    quickChipFg = Color(0xFF404040)
+    quickChipFg = Color(0xFF404040),
+    dialogFill = Color.White,
+    dialogScrim = Color.Black.copy(alpha = 0.32f)
 )
 
 private val MonoDarkPalette = CyanDarkPalette.copy(
@@ -309,7 +324,9 @@ private val MonoDarkPalette = CyanDarkPalette.copy(
     stepperBg = Color(0xFF262626),
     stepperFg = Color(0xFFFAFAFA),
     quickChipBg = Color(0xFF262626),
-    quickChipFg = Color(0xFFD4D4D4)
+    quickChipFg = Color(0xFFD4D4D4),
+    dialogFill = Color(0xFF171717),
+    dialogScrim = Color.Black.copy(alpha = 0.65f)
 )
 
 val LocalGlassPalette = staticCompositionLocalOf { GlassLightPalette }
