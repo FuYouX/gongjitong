@@ -67,8 +67,12 @@ fun dialogTextFieldColors(): TextFieldColors {
     return OutlinedTextFieldDefaults.colors(
         focusedTextColor = scheme.onSurface,
         unfocusedTextColor = scheme.onSurface,
-        focusedContainerColor = glass.chipFill,
-        unfocusedContainerColor = glass.chipFill,
+        // Container must match the popup fill exactly: the floating label
+        // straddles the top border, so any container/dialog contrast shows
+        // as a dark/light block behind the label text.
+        focusedContainerColor = glass.dialogFill,
+        unfocusedContainerColor = glass.dialogFill,
+        disabledContainerColor = glass.dialogFill,
         cursorColor = scheme.primary,
         focusedBorderColor = scheme.primary,
         unfocusedBorderColor = scheme.onSurfaceVariant.copy(alpha = 0.45f),
