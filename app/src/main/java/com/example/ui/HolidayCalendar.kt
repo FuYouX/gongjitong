@@ -9,6 +9,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,7 +98,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Holiday Calendar 日历：主题玻璃卡 + 顶部「活场景窗」（丝带光 / 圣诞雪 / 除夕烟花 / 春节灯笼），
+ * Holiday Calendar 日历：主题玻璃卡 + 顶部「活场景窗」（丝带光 / 圣诞雪 / 跨年烟花 / 春节灯笼），
  * 选中日期发光胶囊滑移，整卡色调随节假日变化。接真实记工数据（DayQuickInfo）。
  * 设计参考 uberdesigner holiday-calendar 提示词，Compose Canvas 手绘，无新依赖。
  *
@@ -255,7 +257,7 @@ private val SpringFestivalDates = setOf(
 
 private fun holidayInfo(year: Int, month: Int, day: Int): HolidayInfo? = when {
     month == 12 && day == 25 -> HolidayInfo("圣诞节", HolidayScene.SNOW, SnowTint, Color(0xFF9CC4FF))
-    month == 12 && day == 31 -> HolidayInfo("除夕夜", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060))
+    month == 12 && day == 31 -> HolidayInfo("跨年夜", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060))
     month == 1 && day == 1 -> HolidayInfo("元旦", HolidayScene.FIREWORKS, FireworkTint, Color(0xFFFFC060))
     Triple(year, month, day) in SpringFestivalDates ->
         HolidayInfo("春节", HolidayScene.LANTERN, LanternTint, Color(0xFFFF6A45))
@@ -426,62 +428,16 @@ fun HolidayCalendarSheet(
                             .border(1.dp, colors.cardBorder, RoundedCornerShape(32.dp))
                     ) {
                         // 顶部活场景窗：主题 Hero 气质底 + 丝带/雪/烟花/灯笼
-                        Canvas(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(158.dp + sceneExtra)
-                        ) {
-                            val inset = 10.dp.toPx()
-                            val winH = (138.dp + sceneExtra).toPx()
-                            val radius = 24.dp.toPx()
-                            val windowPath = Path().apply {
-                                addRoundRect(
-                                    RoundRect(
-                                        left = inset,
-                                        top = inset,
-                                        right = size.width - inset,
-                                        bottom = inset + winH,
-                                        cornerRadius = CornerRadius(radius)
-                                    )
-                                )
-                            }
-                            clipPath(windowPath) {
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        listOf(colors.sceneTop, colors.sceneBottom),
-                                        startY = inset,
-                                        endY = inset + winH
-                                    )
-                                )
-                                glow(
-                                    center = Offset(size.width * 0.5f, inset),
-                                    radius = size.width * 0.55f,
-                                    color = tint,
-                                    alpha = 0.28f,
-                                    blendMode = if (colors.scenePlusBlend) {
-                                        BlendMode.Plus
-                                    } else {
-                                        BlendMode.SrcOver
-                                    }
-                                )
-                                val t = timeSec.floatValue
-                                val effect = maxOf(snowAlpha, fireworkAlpha, lanternAlpha)
-                                drawAmbientRibbons(t, 1f - 0.9f * effect, colors)
-                                if (snowAlpha > 0.01f) {
-                                    drawSnow(t, snowAlpha, count = 64, overlay = false, colors = colors)
-                                }
-                                if (fireworkAlpha > 0.01f) drawFireworks(t, fireworkAlpha, colors)
-                                if (lanternAlpha > 0.01f) drawLanterns(t, lanternAlpha, colors)
-                            }
-                            drawRoundRect(
-                                color = tint.copy(alpha = colors.edgeAlpha),
-                                topLeft = Offset(inset, inset),
-                                size = Size(size.width - inset * 2, winH),
-                                cornerRadius = CornerRadius(radius),
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
+                        SceneWindow(
+                            colors = colors,
+                            tint = tint,
+                            sceneExtra = sceneExtra,
+                            snowAlpha = snowAlpha,
+                            fireworkAlpha = fireworkAlpha,
+                            lanternAlpha = lanternAlpha,
+                            timeProvider = { timeSec.floatValue },
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
 
                         Column(
                             modifier = Modifier
@@ -676,6 +632,402 @@ fun HolidayCalendarSheet(
                 Text(confirmButtonLabel, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+
+
+/**
+ * 月份选择器：与 Holiday Calendar 同风格（主题舞台 + 玻璃卡 + 顶部活场景窗），
+ * 年份切换 + 12 个月网格，点选月份直接回调 "yyyy-MM" 并由调用方关闭。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
+@Composable
+fun HolidayMonthPickerSheet(
+    selectedMonthKey: String,
+    onDismiss: () -> Unit,
+    onMonthConfirmed: (String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = rememberCalColors()
+    val fontScale = LocalDensity.current.fontScale
+    val sceneExtra = ((fontScale - 1f).coerceAtLeast(0f) * 110f).dp
+
+    val selParts = selectedMonthKey.split("-")
+    val selectedYear = selParts.getOrNull(0)?.toIntOrNull() ?: Calendar.getInstance().get(Calendar.YEAR)
+    val selectedMonth = (selParts.getOrNull(1)?.toIntOrNull() ?: 1).coerceIn(1, 12)
+    val now = remember { Calendar.getInstance() }
+    val currentYear = now.get(Calendar.YEAR)
+    val currentMonth = now.get(Calendar.MONTH) + 1
+
+    var displayYear by remember { mutableIntStateOf(selectedYear) }
+
+    // 帧时钟：只在 Canvas 绘制阶段读取
+    val timeSec = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = withFrameMillis { it }
+        while (true) {
+            withFrameMillis { frame -> timeSec.floatValue = (frame - start) / 1000f }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.sheetBg,
+        contentColor = colors.text
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .padding(bottom = 26.dp)
+                .testTag("month_picker"),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(colors.stageTop, colors.stageMid, colors.stageBottom)
+                        )
+                    )
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawStageGlow(colors.ambientTint, colors.stageGlowAlpha)
+                }
+
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(32.dp))
+                            .background(
+                                Brush.verticalGradient(listOf(colors.cardTop, colors.cardBottom))
+                            )
+                            .border(1.dp, colors.cardBorder, RoundedCornerShape(32.dp))
+                    ) {
+                        SceneWindow(
+                            colors = colors,
+                            tint = colors.ambientTint,
+                            sceneExtra = sceneExtra,
+                            snowAlpha = 0f,
+                            fireworkAlpha = 0f,
+                            lanternAlpha = 0f,
+                            timeProvider = { timeSec.floatValue },
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 18.dp)
+                        ) {
+                            // 顶部：本月 + 切年玻璃圆钮（与日历「今天 + 切月」同位）
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(17.dp))
+                                        .background(colors.sceneContent.copy(alpha = 0.14f))
+                                        .border(
+                                            1.dp,
+                                            colors.sceneContent.copy(alpha = 0.22f),
+                                            RoundedCornerShape(17.dp)
+                                        )
+                                        .clickable(role = Role.Button) {
+                                            displayYear = currentYear
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .testTag("month_picker_this_month")
+                                ) {
+                                    Text(
+                                        text = "本月",
+                                        color = colors.sceneContent,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                GlassNavButton(
+                                    colors = colors,
+                                    isNext = false,
+                                    contentDescription = "上一年",
+                                    testTag = "month_picker_prev_year",
+                                    onClick = { displayYear -= 1 }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                GlassNavButton(
+                                    colors = colors,
+                                    isNext = true,
+                                    contentDescription = "下一年",
+                                    testTag = "month_picker_next_year",
+                                    onClick = { displayYear += 1 }
+                                )
+                            }
+
+                            Spacer(Modifier.height(24.dp))
+
+                            if (displayYear == selectedYear) {
+                                CalendarLabel(
+                                    small = "$selectedYear · ${MonthAbbr[selectedMonth - 1]}",
+                                    title = "${selectedMonth}月",
+                                    colors = colors
+                                )
+                            } else {
+                                CalendarLabel(
+                                    small = "SELECT MONTH",
+                                    title = "${displayYear}年",
+                                    colors = colors
+                                )
+                            }
+
+                            Spacer(Modifier.height(20.dp + sceneExtra))
+
+                            // 12 个月网格：4 列 × 3 行，选中月发光胶囊（同日历选中胶囊配色）
+                            AnimatedContent(
+                                targetState = displayYear,
+                                transitionSpec = {
+                                    val dir = if (targetState >= initialState) 1 else -1
+                                    (slideInHorizontally(tween(320)) { it / 6 * dir } +
+                                        fadeIn(tween(320))) togetherWith
+                                        (slideOutHorizontally(tween(320)) { -it / 6 * dir } +
+                                            fadeOut(tween(200)))
+                                },
+                                label = "monthPickerYear"
+                            ) { year ->
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (row in 0 until 3) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            for (col in 0 until 4) {
+                                                val month = row * 4 + col + 1
+                                                val isSelected =
+                                                    year == selectedYear && month == selectedMonth
+                                                val isCurrent =
+                                                    year == currentYear && month == currentMonth
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(56.dp)
+                                                        .then(
+                                                            if (isSelected) {
+                                                                Modifier.shadow(
+                                                                    elevation = 8.dp,
+                                                                    shape = RoundedCornerShape(16.dp),
+                                                                    ambientColor = colors.pillEnd,
+                                                                    spotColor = colors.pillEnd
+                                                                )
+                                                            } else {
+                                                                Modifier
+                                                            }
+                                                        )
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(
+                                                            if (isSelected) {
+                                                                Brush.horizontalGradient(
+                                                                    listOf(
+                                                                        colors.pillStart,
+                                                                        colors.pillEnd
+                                                                    )
+                                                                )
+                                                            } else {
+                                                                Brush.horizontalGradient(
+                                                                    listOf(
+                                                                        colors.detailFill,
+                                                                        colors.detailFill
+                                                                    )
+                                                                )
+                                                            }
+                                                        )
+                                                        .border(
+                                                            1.dp,
+                                                            if (isSelected) {
+                                                                Color.Transparent
+                                                            } else {
+                                                                colors.detailBorder
+                                                            },
+                                                            RoundedCornerShape(16.dp)
+                                                        )
+                                                        .clickable(role = Role.Button) {
+                                                            onMonthConfirmed(
+                                                                String.format(
+                                                                    Locale.US,
+                                                                    "%04d-%02d",
+                                                                    year,
+                                                                    month
+                                                                )
+                                                            )
+                                                        }
+                                                        .testTag(
+                                                            String.format(
+                                                                Locale.US,
+                                                                "month_option_%04d_%02d",
+                                                                year,
+                                                                month
+                                                            )
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally
+                                                    ) {
+                                                        Text(
+                                                            text = "${month}月",
+                                                            fontSize = 16.sp,
+                                                            lineHeight = 20.sp,
+                                                            fontWeight = if (isSelected) {
+                                                                FontWeight.Bold
+                                                            } else {
+                                                                FontWeight.Medium
+                                                            },
+                                                            color = if (isSelected) {
+                                                                colors.pillText
+                                                            } else {
+                                                                colors.text
+                                                            },
+                                                            maxLines = 1
+                                                        )
+                                                        Spacer(Modifier.height(3.dp))
+                                                        // 本月标记点（占位保持各格等高）
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(5.dp)
+                                                                .clip(CircleShape)
+                                                                .background(
+                                                                    when {
+                                                                        !isCurrent -> Color.Transparent
+                                                                        isSelected -> colors.pillText
+                                                                        else -> colors.workDot
+                                                                    }
+                                                                )
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.workDot)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "本月 · 点选月份直接切换",
+                                    color = colors.muted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        // 玻璃边缘辉光（同日历）
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawRoundRect(
+                                color = colors.ambientTint.copy(alpha = colors.edgeAlpha),
+                                cornerRadius = CornerRadius(32.dp.toPx()),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                            drawLine(
+                                color = colors.sheen,
+                                start = Offset(32.dp.toPx(), 0.5.dp.toPx()),
+                                end = Offset(size.width - 32.dp.toPx(), 0.5.dp.toPx()),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 顶部活场景窗（日历与月份选择器共用）：主题 Hero 气质底 + 丝带/雪/烟花/灯笼 */
+@Composable
+private fun SceneWindow(
+    colors: CalColors,
+    tint: Color,
+    sceneExtra: androidx.compose.ui.unit.Dp,
+    snowAlpha: Float,
+    fireworkAlpha: Float,
+    lanternAlpha: Float,
+    timeProvider: () -> Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(158.dp + sceneExtra)
+    ) {
+        val inset = 10.dp.toPx()
+        val winH = (138.dp + sceneExtra).toPx()
+        val radius = 24.dp.toPx()
+        val windowPath = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    left = inset,
+                    top = inset,
+                    right = size.width - inset,
+                    bottom = inset + winH,
+                    cornerRadius = CornerRadius(radius)
+                )
+            )
+        }
+        clipPath(windowPath) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(colors.sceneTop, colors.sceneBottom),
+                    startY = inset,
+                    endY = inset + winH
+                )
+            )
+            glow(
+                center = Offset(size.width * 0.5f, inset),
+                radius = size.width * 0.55f,
+                color = tint,
+                alpha = 0.28f,
+                blendMode = if (colors.scenePlusBlend) {
+                    BlendMode.Plus
+                } else {
+                    BlendMode.SrcOver
+                }
+            )
+            val t = timeProvider()
+            val effect = maxOf(snowAlpha, fireworkAlpha, lanternAlpha)
+            drawAmbientRibbons(t, 1f - 0.9f * effect, colors)
+            if (snowAlpha > 0.01f) {
+                drawSnow(t, snowAlpha, count = 64, overlay = false, colors = colors)
+            }
+            if (fireworkAlpha > 0.01f) drawFireworks(t, fireworkAlpha, colors)
+            if (lanternAlpha > 0.01f) drawLanterns(t, lanternAlpha, colors)
+        }
+        drawRoundRect(
+            color = tint.copy(alpha = colors.edgeAlpha),
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - inset * 2, winH),
+            cornerRadius = CornerRadius(radius),
+            style = Stroke(width = 1.dp.toPx())
+        )
     }
 }
 

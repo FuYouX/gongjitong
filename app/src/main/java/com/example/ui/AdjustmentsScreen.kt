@@ -89,6 +89,7 @@ fun AdjustmentsScreen(
     var editingRecord by remember { mutableStateOf<AdjustmentRecord?>(null) }
     var showSheet by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<AdjustmentRecord?>(null) }
+    var showMonthPicker by remember { mutableStateOf(false) }
     // 粒子消散删除：确认后播放消散+合拢动画，播完直接真删（无撤销）。
     val dissolveDelete = rememberDissolveDelete({ it.id }, onDeleteAdjustment)
 
@@ -119,6 +120,7 @@ fun AdjustmentsScreen(
                     subtitle = "本月共 ${visibleAdjustments.size} 笔补贴与扣罚记录",
                     onPrevious = { onStepMonth(-1) },
                     onNext = { onStepMonth(1) },
+                    onCenterClick = { showMonthPicker = true },
                     testTagPrefix = "adjustment_month"
                 )
             }
@@ -230,7 +232,7 @@ fun AdjustmentsScreen(
                     FilterChip(
                         selected = typeFilter == null,
                         onClick = { typeFilter = null },
-                        label = { Text("全部 (${visibleAdjustments.size})") },
+                        label = { Text("全部 (${visibleAdjustments.size})", maxLines = 1, softWrap = false) },
                         colors = chipColors,
                         modifier = Modifier.testTag("filter_adj_all")
                     )
@@ -239,7 +241,11 @@ fun AdjustmentsScreen(
                         FilterChip(
                             selected = typeFilter == t,
                             onClick = { typeFilter = if (typeFilter == t) null else t },
-                            label = { Text("${t.label} ($cnt)") },
+                            label = {
+                                // 筛选 chip 里扣罚只显示两字，与「全部」「补贴/奖金」平行单行
+                                val chipLabel = if (t == AdjustmentType.DEDUCTION) "扣罚" else t.label
+                                Text("$chipLabel ($cnt)", maxLines = 1, softWrap = false)
+                            },
                             colors = chipColors,
                             modifier = Modifier.testTag("filter_adj_${t.name.lowercase(Locale.US)}")
                         )
@@ -316,6 +322,26 @@ fun AdjustmentsScreen(
             onSave = { rec ->
                 onSaveAdjustment(rec)
                 showSheet = false
+            }
+        )
+    }
+
+    if (showMonthPicker) {
+        HolidayMonthPickerSheet(
+            selectedMonthKey = data.selectedMonthKey,
+            onDismiss = { showMonthPicker = false },
+            onMonthConfirmed = { targetKey ->
+                showMonthPicker = false
+                val sel = data.selectedMonthKey.split("-")
+                val tgt = targetKey.split("-")
+                val selYear = sel.getOrNull(0)?.toIntOrNull()
+                val selMonth = sel.getOrNull(1)?.toIntOrNull()
+                val tgtYear = tgt.getOrNull(0)?.toIntOrNull()
+                val tgtMonth = tgt.getOrNull(1)?.toIntOrNull()
+                if (selYear != null && selMonth != null && tgtYear != null && tgtMonth != null) {
+                    val delta = (tgtYear - selYear) * 12 + (tgtMonth - selMonth)
+                    if (delta != 0) onStepMonth(delta)
+                }
             }
         )
     }
